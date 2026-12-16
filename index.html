@@ -354,7 +354,7 @@ function phraseChaleur(n,obj){const p=n/obj;return p===0?'Le compteur est froid 
 /* ---------- Accueil direction ---------- */
 function vueAccueil(){const D=S.data.dossiers,E=S.data.reglages.etapes,poses=D.filter(poseCeMois).length;
   const nouveaux=D.filter(d=>d.etape===E[0]),aValider=D.filter(d=>{const {P}=piecesInfo(d);return Object.values(P).some(x=>x.statut==='envoyée')});
-  const sansPreuve=D.filter(d=>!d.preuveDemande&&!/perdu|refus/i.test(d.etape)),sansRegie=D.filter(d=>!d.regieId&&!/perdu|refus/i.test(d.etape)&&E.indexOf(d.etape)>=2);
+  const sansRegie=D.filter(d=>!d.regieId&&!/perdu|refus/i.test(d.etape)&&E.indexOf(d.etape)>=2);
   const grands=D.filter(d=>Number(d.surface)>=90).length;
   const max=Math.max(1,...etapesActives().map(e=>D.filter(d=>d.etape===e).length));
   const classement=(S.data.commissions||[]).filter(c=>c.poses>0).sort((a,b)=>b.poses-a.poses||b.total-a.total);
@@ -362,7 +362,7 @@ function vueAccueil(){const D=S.data.dossiers,E=S.data.reglages.etapes,poses=D.f
   $('#m').innerHTML=tete(`${bonjour()} ${esc(prenom(S.data.moi.nom))} 👋`,`On est ${dateLongue()}.`,`<button class="go" id="nv">＋ Nouveau dossier</button>`)+`
   <div class="grille g2">${thermometre(poses,100,'Poses du mois',phraseChaleur(poses,100))}
   <div class="carte"><h2>À faire maintenant</h2><div class="afaire">
-   ${[[nouveaux.length,'Nouvelles demandes à traiter',{etape:E[0]}],[aValider.length,'Pièces envoyées à valider',{aValider:1}],[sansRegie.length,'Dossiers qualifiés sans régie',{sansRegie:1}],[sansPreuve.length,'Dossiers sans preuve de demande',{sansPreuve:1}]]
+   ${[[nouveaux.length,'Nouvelles demandes à traiter',{etape:E[0]}],[aValider.length,'Pièces envoyées à valider',{aValider:1}],[sansRegie.length,'Dossiers qualifiés sans régie',{sansRegie:1}]]
    .map(([n,t,f],i)=>`<button data-f='${esc(JSON.stringify(f))}'><span class="n ${n?'':'ok'}">${n||'✓'}</span>${t}</button>`).join('')}</div></div></div>
   <div class="grille g3" style="margin-top:16px">
    <div class="kpi"><div class="num">${D.length}</div><div class="l">dossiers au total</div></div>
@@ -389,7 +389,6 @@ function filtrer(D){const f=S.filtre,E=S.data.reglages.etapes;
   if(f.etape)D=D.filter(d=>d.etape===f.etape);if(f.source)D=D.filter(d=>(d.source||'Non renseignée')===f.source);if(f.regie)D=D.filter(d=>d.regieId===f.regie);
   if(f.couleur)D=D.filter(d=>d.couleur===f.couleur);if(f.g90)D=D.filter(d=>Number(d.surface)>=90);
   if(f.aValider)D=D.filter(d=>Object.values(piecesInfo(d).P).some(x=>x.statut==='envoyée'));
-  if(f.sansPreuve)D=D.filter(d=>!d.preuveDemande&&!/perdu|refus/i.test(d.etape));
   if(f.sansRegie)D=D.filter(d=>!d.regieId&&!/perdu|refus/i.test(d.etape)&&E.indexOf(d.etape)>=2);
   return D}
 function carteDossier(d,liste){const pi=piecesInfo(d),R=S.data.moi.role;
@@ -401,7 +400,7 @@ function carteDossier(d,liste){const pi=piecesInfo(d),R=S.data.moi.role;
 function vueDossiers(){const R=S.data.moi.role,f=S.filtre,E=S.data.reglages.etapes;
   if(!S.affichage)S.affichage=window.innerWidth<820?'liste':'tableau';
   const D=filtrer(S.data.dossiers.slice().sort((a,b)=>String(b.id).localeCompare(String(a.id))));
-  const filtreSpecial=f.aValider?'Pièces à valider':f.sansPreuve?'Sans preuve de demande':f.sansRegie?'Qualifiés sans régie':f.source?'Origine : '+f.source:'';
+  const filtreSpecial=f.aValider?'Pièces à valider':f.sansRegie?'Qualifiés sans régie':f.source?'Origine : '+f.source:'';
   $('#m').innerHTML=tete(R==='regie'?'Mes dossiers':'Dossiers',`${D.length} dossier${D.length>1?'s':''}${filtreSpecial?' · '+esc(filtreSpecial)+' <button class="lien" id="raz">tout voir</button>':''}`,`<button class="go" id="nv">＋ Nouveau dossier</button>`)+`
   <div class="outils"><input id="q" type="search" placeholder="Chercher un nom, un téléphone, une ville…" value="${esc(f.q||'')}" aria-label="Chercher">
   <div class="chips">${['bleu','jaune','violet','rose'].map(c=>`<button class="chip ${f.couleur===c?'on':''}" data-c="${c}">${c}</button>`).join('')}<button class="chip ${f.g90?'on':''}" id="g9">90 m²+</button></div>
@@ -453,7 +452,7 @@ async function ouvrir(id){const R=S.data.moi.role,G=S.data.reglages;const d=id?S
    <div class="grille g2" style="gap:0 14px">${R==='regie'?`<div><label>Origine</label><input value="Régie partenaire" disabled></div>`:sel('source','Origine',d.source,G.sources)}
    ${champ('fournisseurLead','Fournisseur du lead ou campagne',d.fournisseurLead)}${champ('canalDemande','Comment il a demandé',d.canalDemande,'text','placeholder="formulaire, appel entrant…"')}
    ${champ('dateDemande','Date de sa demande',isoDate(d.dateDemande),'datetime-local')}</div>
-   <label for="preuveDemande">Preuve qu'il a demandé à être contacté</label><textarea id="preuveDemande" rows="2" placeholder="lien, référence du lead, capture…">${esc(d.preuveDemande)}</textarea></div></details>
+   <label for="preuveDemande">Référence de la demande (facultatif)</label><textarea id="preuveDemande" rows="2" placeholder="lien, référence du lead, capture…">${esc(d.preuveDemande)}</textarea></div></details>
   ${R==='pdg'?`<details class="sec" ${id&&!d.regieId?'open':''}><summary>🤝 Affectation</summary><div><div class="grille g2" style="gap:0 14px">${sel('regieId','Régie',d.regieId,S.data.regies.map(r=>[r.id,r.nom]))}${sel('teleproId','Télépro',d.teleproId,tele.map(u=>[u.id,u.nom]))}</div></div></details>`:''}
   <details class="sec"><summary>📝 Notes</summary><div><textarea id="notes" rows="3" aria-label="Notes">${esc(d.notes)}</textarea></div></details>
   <div class="ligne" style="margin-top:16px"><button class="gros" id="sv">${id?'Enregistrer':'Créer le dossier'}</button><span class="erreur" id="er" role="alert"></span></div>
@@ -499,7 +498,7 @@ function vueMesLeads(){const L=ordreLeads(S.data.leads||[]),st=S.data.leadsStats
 function carteLead(l){const ok=l.appel.ok,rap=l.statut==='À rappeler';
   return `<div class="appel ${ok?'':'bloque'}" style="grid-template-columns:1fr"><div class="ligne entre"><div><b style="font-size:17px">${esc((l.prenom+' '+l.nom).trim())}</b>
   ${rap?`<span class="pill ${l.rappelDu?'p-orange':''}">📅 rappel ${esc(l.rappelLe)}</span>`:''}<br>
-  <span class="mut">${esc(l.ville)} ${esc(l.cp)} · ${esc(l.fournisseur||l.source)} · demande du ${esc(String(l.dateDemande).slice(0,10))} · essai ${l.appel.tentatives30j}/4</span>
+  <span class="mut">${esc(l.ville)} ${esc(l.cp)} · ${esc(l.fournisseur||l.source)} ${l.dateDemande?'· demande du '+esc(String(l.dateDemande).slice(0,10))+' ':''}· essai ${l.appel.tentatives30j}/4</span>
   ${l.notes?`<br><span class="mut">${esc(l.notes).replace(/\n/g,' · ')}</span>`:''}
   ${!ok?`<br><span style="color:var(--rouge);font-weight:600">${esc(l.appel.raisons[0])}</span>`:''}</div>
   ${ok?`<a class="tel" href="tel:${esc(l.telephone)}">${ico('appel').replace('<svg','<svg width="18" height="18"')} ${esc(l.telephone)}</a>`:''}</div>
@@ -546,7 +545,7 @@ function vueLeadsDirection(){const L=ordreLeads(S.data.leads||[]),st=S.data.lead
    ${T.map(t=>{const x=(st.parTelepro||{})[t.id]||{enCours:0,convertisMois:0,fermesMois:0};return `<tr><td>${esc(t.nom)}${t.actif?'':' <span class="pill">inactif</span>'}</td><td>${x.enCours}</td><td><b>${x.convertisMois}</b></td><td>${x.fermesMois}</td></tr>`}).join('')||'<tr><td colspan="4" class="mut">Aucun télépro. Invite-les dans Équipe, rôle Télépro.</td></tr>'}</tbody></table>
    ${st.nonAttribues?`<div class="alerte" style="margin-top:12px">${st.nonAttribues} lead(s) sans télépro. <button class="sec" id="rep">Les répartir</button></div>`:''}</div>
   <div class="carte"><h2>Ajouter des leads</h2><p>Chaque fournisseur a son onglet dans le tableur : <b>${(S.data.fournisseurs||[]).map(esc).join(', ')||'Import'}</b>. Colle ses leads dedans, une ligne par contact. Les leads arrivent ici tout seuls (toutes les 2 minutes quand quelqu'un est connecté) et sont répartis entre les télépros. Les demandes du site sont aussi copiées dans l'onglet « Import – Site gesenergie.fr ».</p>
-   <p class="mut">Colonnes : nom, prénom, téléphone, code postal, ville, email, fournisseur, source, date de la demande, <b>preuve</b>, notes. Sans preuve ni date de demande, la ligne est refusée et passe en rouge.</p>
+   <p class="mut">Colonnes : nom, prénom, téléphone, code postal, ville, email, fournisseur, source, date de la demande, référence, notes. Seuls le nom et le téléphone sont obligatoires ; une ligne refusée (doublon, numéro faux) passe en rouge avec la raison.</p>
    <div class="ligne"><a class="tel" style="background:var(--navy)" href="${esc(S.data.urlTableur||'#')}" target="_blank" rel="noopener">Ouvrir le tableur</a><button class="sec" id="nf">＋ Nouveau fournisseur</button></div>
    <p class="mut" style="margin-top:12px">Répartition : <b>${S.data.reglages.repartition==='manuel'?'manuelle':'automatique, équitable'}</b> (modifiable dans Réglages).</p></div></div>
   <div class="carte" style="margin-top:16px"><div class="ligne entre"><h2 style="margin:0">Leads en cours (${vis.length})</h2>
