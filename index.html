@@ -534,10 +534,13 @@ function vueMesLeads(){
     <li>Ne jamais promettre de montant d'aide ni de travaux « gratuits » : un conseiller fait l'étude.</li></ol></details>
   </section>
   ${F.length>1?`<p class="mut" style="margin:14px 0 6px">Ensuite :</p><div class="suivants">${F.slice(1,5).map(x=>`<span>${esc((x.prenom+' '+x.nom).trim())} · ${esc(x.cp)}</span>`).join('')}</div>`:''}`
-  :`<div class="carte vide">Plus personne à appeler pour l'instant ☕<br>Les rappels programmés reviendront tout seuls à l'heure prévue.</div>`}
+  :`<div class="carte vide">Pas de lead à rappeler pour l'instant ☕<br>Les rappels programmés reviendront tout seuls à l'heure prévue.</div>`}
+  ${(S.data.mesFeuilles||[]).length?`<div class="carte" style="margin-top:16px"><h2>Ma data</h2><p class="mut">Choisis un statut sur chaque ligne. Quand un client est installable, mets <b>« ✅ Installable »</b> avec ses personnes au foyer et son revenu fiscal : il entre tout seul dans « Mes clients ».</p>
+   <div class="ligne">${S.data.mesFeuilles.map(f=>`<a class="tel" style="background:var(--navy)" href="${esc(f.url)}" target="_blank" rel="noopener">Ouvrir « ${esc(f.nom)} »</a>`).join('')}<button class="sec" id="scanT">J'ai mis des installables, vérifier</button></div></div>`:''}
   <p class="mut raccourcis" style="margin-top:16px">Raccourcis clavier : touches 1 à 8 pour le résultat, A pour appeler.</p>`;
   brancherTete();
   $('#vl').onclick=()=>{S.listeLeads=true;vueMesLeads()};
+  if($('#scanT'))$('#scanT').onclick=async()=>{const b=$('#scanT');b.disabled=true;try{const r=await api('scannerData',S.token);toast(`${r.transferes} client(s) ajouté(s) à Mes clients${r.refuses?', '+r.refuses+' refusé(s) (voir la colonne CRM)':''}`);if(r.transferes)confettis();await recharger()}catch(e){toast(e.message);b.disabled=false}};
   if(!l)return;
   $('#cp').onclick=()=>{navigator.clipboard?.writeText(l.telephone).then(()=>toast('Numéro copié'),()=>toast(l.telephone))};
   $$('[data-res]').forEach(b=>b.onclick=()=>resultatLead(l,b.dataset.res));
@@ -620,6 +623,7 @@ function vueLeadsDirection(){const L=ordreLeads(S.data.leads||[]),st=S.data.lead
   <div class="grille g3" style="margin-bottom:16px"><div class="kpi"><div class="num">${(st.aAppeler||0)+(st.aRappeler||0)}</div><div class="l">en cours (${st.aRappeler||0} rappels)</div></div>
   <div class="kpi"><div class="num" style="color:var(--vert)">${st.convertisMois||0}</div><div class="l">devenus clients ce mois</div></div>
   <div class="kpi"><div class="num">${st.convertisMois+st.fermesMois?Math.round(st.convertisMois/(st.convertisMois+st.fermesMois)*100):0} %</div><div class="l">taux de transformation du mois</div></div></div>
+  ${carteFeuillesData(T)}
   <div class="grille g2"><div class="carte"><h2>Par télépro</h2><table><thead><tr><th>Télépro</th><th>En cours</th><th>Clients ce mois</th><th>Fermés ce mois</th></tr></thead><tbody>
    ${T.map(t=>{const x=(st.parTelepro||{})[t.id]||{enCours:0,convertisMois:0,fermesMois:0};return `<tr><td>${esc(t.nom)}${t.actif?'':' <span class="pill">inactif</span>'}</td><td>${x.enCours}</td><td><b>${x.convertisMois}</b></td><td>${x.fermesMois}</td></tr>`}).join('')||'<tr><td colspan="4" class="mut">Aucun télépro. Invite-les dans Équipe, rôle Télépro.</td></tr>'}</tbody></table>
    ${st.nonAttribues?`<div class="alerte" style="margin-top:12px">${st.nonAttribues} lead(s) sans télépro. <button class="sec" id="rep">Les répartir</button></div>`:''}</div>
@@ -633,7 +637,7 @@ function vueLeadsDirection(){const L=ordreLeads(S.data.leads||[]),st=S.data.lead
    <div style="overflow-x:auto"><table style="margin-top:10px;min-width:640px"><thead><tr><th><input type="checkbox" id="tout" aria-label="Tout sélectionner" style="width:auto"></th><th>Contact</th><th>Origine</th><th>Statut</th><th>Télépro</th></tr></thead><tbody>
    ${vis.map(l=>`<tr><td><input type="checkbox" class="sl" value="${esc(l.id)}" style="width:auto" aria-label="Sélectionner"></td><td><b>${esc((l.prenom+' '+l.nom).trim())}</b><br><span class="mut">${esc(l.telephone)} · ${esc(l.cp)} ${esc(l.ville)}</span></td>
    <td>${esc(l.fournisseur||l.source)}<br><span class="mut">reçu ${esc(String(l.recu).slice(0,10))}</span></td><td>${esc(l.statut)}${l.statut==='À rappeler'?'<br><span class="mut">'+esc(l.rappelLe)+'</span>':''}<br><span class="mut">essai ${l.appel.tentatives30j}/4</span></td><td>${esc(nomT(l.teleproId))}</td></tr>`).join('')||'<tr><td colspan="5" class="mut">Aucun lead en cours.</td></tr>'}</tbody></table></div></div>`;
-  brancherTete();
+  brancherTete();brancherFeuillesData();
   $('#imp').onclick=async()=>{$('#imp').disabled=true;try{const r=await api('importerLeads',S.token);toast(`${r.importes} importé(s), ${r.refuses} refusé(s)`);await recharger()}catch(e){toast(e.message);$('#imp').disabled=false}};
   $('#nf').onclick=()=>demander('Nom du fournisseur de leads','Un onglet « Import – nom » est créé dans le tableur.',async n=>{try{await api('ajouterFournisseur',S.token,n);toast('Onglet créé ✓');recharger()}catch(e){toast(e.message)}});
   if($('#rep'))$('#rep').onclick=async()=>{const n=await api('attribuerLeads',S.token,'nonAttribues','auto');toast(n+' lead(s) répartis');recharger()};
@@ -642,6 +646,19 @@ function vueLeadsDirection(){const L=ordreLeads(S.data.leads||[]),st=S.data.lead
   $('#att').onchange=async e=>{const ids=[...$$('.sl')].filter(c=>c.checked).map(c=>c.value);if(!e.target.value)return;if(!ids.length){toast('Coche d\'abord des leads');e.target.value='';return}
     try{const n=await api('attribuerLeads',S.token,ids,e.target.value);toast(n+' lead(s) attribués');recharger()}catch(er){toast(er.message)}};
 }
+
+/* ---------- Feuilles de data : la data reste dans Google Sheets, seuls les « ✅ Installable » entrent dans le CRM ---------- */
+function carteFeuillesData(T){const F=S.data.feuillesData||[],nomT=id=>(T.find(t=>t.id===id)||{}).nom||'?';
+  return `<div class="carte" style="margin-bottom:16px"><div class="ligne entre"><h2 style="margin:0">Feuilles de data des télépros</h2><button class="sec" id="scan">Vérifier maintenant</button></div>
+  <p class="mut">La data reste dans sa feuille Google Sheets. La télépro choisit un statut sur chaque ligne (la ligne prend sa couleur toute seule). Seules les lignes <b>« ✅ Installable »</b> entrent dans le CRM, en dossier « Qualifié » à son nom ; la colonne CRM de la feuille le confirme.</p>
+  ${F.length?`<table><thead><tr><th>Feuille</th><th>Télépro</th><th></th></tr></thead><tbody>${F.map(f=>`<tr><td><a href="https://docs.google.com/spreadsheets/d/${esc(f.id)}/edit" target="_blank" rel="noopener">${esc(f.nom)}</a></td><td>${esc(nomT(f.teleproId))}</td><td><button class="sec petit" data-rf="${esc(f.id)}">Retirer</button></td></tr>`).join('')}</tbody></table>`:''}
+  <div class="grille g3" style="margin-top:12px;align-items:end"><div><label for="fdu">Lien de la feuille Google Sheets</label><input id="fdu" placeholder="https://docs.google.com/spreadsheets/d/…"></div>
+   <div><label for="fdt">Télépro</label><select id="fdt"><option value="">Choisir…</option>${T.filter(t=>t.actif).map(t=>`<option value="${esc(t.id)}">${esc(t.nom)}</option>`).join('')}</select></div>
+   <div><button class="go" id="fda">Brancher la feuille</button></div></div></div>`}
+function brancherFeuillesData(){
+  $('#fda').onclick=async()=>{const b=$('#fda');b.disabled=true;try{await api('ajouterFeuilleData',S.token,$('#fdu').value.trim(),$('#fdt').value);toast('Feuille branchée ✓ : colonnes et couleurs ajoutées');await recharger()}catch(e){toast(e.message);b.disabled=false}};
+  $('#scan').onclick=async()=>{const b=$('#scan');b.disabled=true;try{const r=await api('scannerData',S.token);toast(`${r.transferes} client(s) entré(s) dans le CRM${r.refuses?', '+r.refuses+' refusé(s)':''}`);await recharger()}catch(e){toast(e.message);b.disabled=false}};
+  $$('[data-rf]').forEach(x=>x.onclick=async()=>{try{await api('retirerFeuilleData',S.token,x.dataset.rf);toast('Feuille retirée (rien n\'est effacé dedans)');recharger()}catch(e){toast(e.message)}})}
 
 /* ---------- Télépros ---------- */
 function vueAppels(){const D=S.data.dossiers.filter(d=>['Nouveau','À rappeler'].includes(d.etape)&&d.zone!=='H3');
