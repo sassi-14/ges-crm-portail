@@ -238,7 +238,7 @@ th{color:var(--doux);font-size:13px}
 <div id="app"></div>
 <script>
 const S={token:null,data:null,vue:null,filtre:{},affichage:null};
-try{S.token=sessionStorage.getItem('ges_t')}catch(e){}
+try{S.token=sessionStorage.getItem('ges_t')||localStorage.getItem('ges_tp')}catch(e){}
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const eur=n=>(Number(n)||0).toLocaleString('fr-FR')+' €';
@@ -246,12 +246,12 @@ const prenom=n=>String(n||'').trim().split(' ')[0];
 const API_URL='https://script.google.com/macros/s/AKfycby51W5IG485E3HkrtPj7F44sRvcjamv1TQpw25dXV7lk7QZtCoVomCQVRW-aEQbEmg/exec';
 async function api(fn,...args){let rep;
   try{const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args}),credentials:'omit',redirect:'follow',cache:'no-store'});rep=await r.json()}
-  catch(e){throw new Error('Connexion au serveur impossible. Vérifie ta connexion internet et réessaie.')}
+  catch(e){const x=new Error('Connexion au serveur impossible. Vérifie ta connexion internet et réessaie.');x.reseau=true;throw x}
   if(rep.ok)return rep.r;
   if(String(rep.e).includes('SESSION')){deco(true);throw new Error('Session expirée, reconnecte-toi.')}
   throw new Error(rep.e)}
 function toast(t){const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
-function setToken(t){S.token=t;try{t?sessionStorage.setItem('ges_t',t):sessionStorage.removeItem('ges_t')}catch(e){}}
+function setToken(t){S.token=t;try{t?sessionStorage.setItem('ges_t',t):(sessionStorage.removeItem('ges_t'),localStorage.removeItem('ges_tp'))}catch(e){}}
 const COUL={bleu:'#2563eb',jaune:'#d9a300',violet:'#7c3aed',rose:'#db2777'};
 const IDF=['75','77','78','91','92','93','94','95'];
 function profil(cp,nb,rfr){const P=S.data.reglages.plafonds;nb=Number(nb);rfr=Number(String(rfr).replace(/[^\d]/g,''));if(!P||!nb||!rfr)return'';
@@ -289,10 +289,12 @@ function piecesInfo(d){let P={};try{P=JSON.parse(d.pieces||'{}')}catch(e){}const
 
 /* ---------- Démarrage, connexion, invitation ---------- */
 function parametres(){const p={};new URLSearchParams(location.search).forEach((v,k)=>p[k]=v);return Promise.resolve(p)}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('/sw.js').catch(()=>{});
 async function demarrer(){
+  await rafraichirFile();
   const p=await parametres();
   if(p.invite){return ecranInvitation(p.invite)}
-  if(S.token){try{await recharger();return}catch(e){setToken(null)}}
+  if(S.token){try{await recharger();return}catch(e){if(e.reseau&&cachePoseur()){S.data=cachePoseur();S.horsLigne=true;dessiner();return}setToken(null)}}
   const e=await api('etatInstallation');
   e.premierCompte?ecranPremier():ecranConnexion();
 }
@@ -336,7 +338,7 @@ function ecranPremier(){
     const b=ev.submitter;b.disabled=true;
     try{await api('creerPremierPdg',$('#nm').value,$('#em').value,$('#mp').value);const r=await api('connexion',$('#em').value,$('#mp').value);setToken(r.token);await recharger()}catch(e){$('#er').textContent=e.message;b.disabled=false}};
 }
-async function deco(expire){if(S.token&&!expire){try{await api('deconnexion',S.token)}catch(e){}}setToken(null);S.data=null;ecranConnexion(expire?'Session expirée, reconnecte-toi.':'')}
+async function deco(expire){if(S.token&&!expire){try{await api('deconnexion',S.token)}catch(e){}try{localStorage.removeItem('ges_cache_poseur')}catch(e){}}setToken(null);S.data=null;ecranConnexion(expire?'Session expirée, reconnecte-toi.':'')}
 
 /* ---------- Navigation ---------- */
 const MENUS={
@@ -344,7 +346,8 @@ const MENUS={
  telepro:[['Mes leads','appel'],['Mes clients','dossiers']],
  regie:[['Mon espace','accueil'],['Mes dossiers','dossiers']],
  poseur:[['Mes chantiers','planning']]};
-async function recharger(){const J=S.data&&S.data.jour,d=await api('charger',S.token);if(J&&d.jour)['appels','joints','interesses'].forEach(k=>d.jour[k]=Math.max(d.jour[k]||0,J[k]||0));S.data=d;dessiner()}
+async function recharger(){const J=S.data&&S.data.jour;let d;try{d=await api('charger',S.token);S.horsLigne=false}catch(e){if(e.reseau&&S.data&&S.data.moi&&S.data.moi.role==='poseur'){S.horsLigne=true;appliquerFile(S.data);dessiner();return}throw e}
+  if(d.moi.role==='poseur'){memoriserPoseur(d);appliquerFile(d)}if(J&&d.jour)['appels','joints','interesses'].forEach(k=>d.jour[k]=Math.max(d.jour[k]||0,J[k]||0));S.data=d;dessiner()}
 function dessiner(){const r=S.data.moi.role,M=MENUS[r];if(!S.vue||!M.some(m=>m[0]===S.vue))S.vue=M[0][0];
   const nouveaux=S.data.dossiers.filter(d=>d.etape===S.data.reglages.etapes[0]).length;
   $('#app').innerHTML=`<div class="app"><aside class="cote"><div class="logo">G<b>E</b>S · CRM</div><nav class="nav" aria-label="Menu">
@@ -797,11 +800,11 @@ function infosPhotos(pid,L){return `<div class="photos-geo">${L.map((ph,n)=>`<bu
 function voirImage(r){const m=document.createElement('div');m.className='modal';m.innerHTML=`<div role="dialog" aria-modal="true" style="max-width:900px"><img alt="${esc(r.nom)}" src="data:${esc(r.type)};base64,${r.base64}" style="width:100%;border-radius:10px"><div class="ligne" style="margin-top:12px"><button class="sec" id="an">Fermer</button></div></div>`;document.body.appendChild(m);$('#an').onclick=()=>m.remove();m.onclick=e=>{if(e.target===m)m.remove()}}
 const distM=(a,b)=>{const R=6371e3,r=x=>x*Math.PI/180,dl=r(b[0]-a[0]),dn=r(b[1]-a[1]),h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))};
 function position(){return new Promise((ok,ko)=>{if(!navigator.geolocation)return ko(new Error('Ce téléphone ne donne pas sa position.'));
-  navigator.geolocation.getCurrentPosition(p=>ok(p.coords),e=>ko(new Error(e.code===1?'Localisation refusée : autorise la position pour crm.gesenergie.fr dans les réglages du téléphone, puis recommence.':'Position introuvable : sors à l\'air libre ou active le GPS, puis recommence.')),{enableHighAccuracy:true,timeout:20000,maximumAge:0})})}
-async function adresseChantier(d){const q=[d.adresse,d.cp,d.ville].filter(Boolean).join(' ');const k='a|'+q.toLowerCase();if(GEO[k])return GEO[k];
+  navigator.geolocation.getCurrentPosition(p=>ok(p.coords),e=>ko(new Error(e.code===1?'Localisation refusée : autorise la position pour crm.gesenergie.fr dans les réglages du téléphone, puis recommence.':'Position introuvable : sors à l\'air libre ou active le GPS, puis recommence.')),{enableHighAccuracy:true,timeout:45000,maximumAge:30000})})}
+async function adresseChantier(d){const q=[d.adresse,d.cp,d.ville].filter(Boolean).join(' ');const k='a|'+q.toLowerCase();if(GEO[k])return GEO[k];if(!navigator.onLine)return GEO[(d.cp||'')+'|'+(d.ville||'').toLowerCase()]||null;
   try{const j=await (await fetch('https://api-adresse.data.gouv.fr/search/?limit=1&q='+encodeURIComponent(q),{credentials:'omit'})).json();const f=j.features&&j.features[0];if(!f)return await geo(d.cp,d.ville);
     GEO[k]=[f.geometry.coordinates[1],f.geometry.coordinates[0]];try{localStorage.setItem('ges_geo',JSON.stringify(GEO))}catch(e){}return GEO[k]}catch(e){return await geo(d.cp,d.ville)}}
-async function adresseIci(c){try{const j=await (await fetch(`https://api-adresse.data.gouv.fr/reverse/?lat=${c.latitude}&lon=${c.longitude}&limit=1`,{credentials:'omit'})).json();return (j.features&&j.features[0]&&j.features[0].properties.label)||''}catch(e){return ''}}
+async function adresseIci(c){if(!navigator.onLine)return '';try{const j=await (await fetch(`https://api-adresse.data.gouv.fr/reverse/?lat=${c.latitude}&lon=${c.longitude}&limit=1`,{credentials:'omit'})).json();return (j.features&&j.features[0]&&j.features[0].properties.label)||''}catch(e){return ''}}
 /** Photo prise sur place : on refuse une vieille photo de la galerie, on ajoute date, heure, GPS, adresse et distance du chantier dans l'image. */
 async function photoChantier(d,pid,f){
   if(!/^image\//.test(f.type||'image/jpeg'))throw new Error('Envoie une photo.');
@@ -811,12 +814,39 @@ async function photoChantier(d,pid,f){
   const img=await createImageBitmap(f,{imageOrientation:'from-image'}).catch(()=>null);if(!img)throw new Error('Format de photo non lu : règle l\'appareil photo sur « Le plus compatible » (JPEG).');
   const k=Math.min(1,1600/Math.max(img.width,img.height)),w=Math.round(img.width*k),h=Math.round(img.height*k),cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.drawImage(img,0,0,w,h);
   const maintenant=new Date(),prise=maintenant.toLocaleDateString('fr-FR')+' '+maintenant.toLocaleTimeString('fr-FR');
-  const lignes=[`GES · ${pid==='photosAvant'?'AVANT travaux':'APRÈS travaux'} · ${(d.prenom+' '+d.nom).trim()}`,`${prise} · GPS ${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)} (±${Math.round(c.accuracy)} m)`,ici||'Adresse non trouvée',dist!==''?`À ${dist} m de l'adresse du chantier`:''].filter(Boolean);
+  const lignes=[`GES · ${pid==='photosAvant'?'AVANT travaux':'APRÈS travaux'} · ${(d.prenom+' '+d.nom).trim()}`,`${prise} · GPS ${c.latitude.toFixed(6)}, ${c.longitude.toFixed(6)} (±${Math.round(c.accuracy)} m)`,ici||(navigator.onLine?'Adresse non trouvée':'Hors réseau : position GPS ci-dessus'),dist!==''?`À ${dist} m de l'adresse du chantier`:''].filter(Boolean);
   const t=Math.max(14,Math.round(w/45)),pad=Math.round(t*.6),hb=lignes.length*(t*1.35)+pad*2;
   g.fillStyle='rgba(12,34,53,.78)';g.fillRect(0,h-hb,w,hb);g.fillStyle='#fff';g.font=`600 ${t}px system-ui,sans-serif`;g.textBaseline='top';
   lignes.forEach((l,i)=>{g.fillStyle=i===0?'#F39A2B':'#fff';g.fillText(l,pad,h-hb+pad+i*t*1.35,w-pad*2)});
   const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.85)),b64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.readAsDataURL(blob)});
   return {b64,meta:{lat:c.latitude,lon:c.longitude,precision:c.accuracy,distanceM:dist,prise,adresse:ici},dist,nom:`${pid}-${maintenant.toISOString().slice(0,19).replace(/[:T]/g,'-')}.jpg`}}
+
+/* ---------- Hors réseau (poseur) : les envois attendent sur le téléphone et partent tout seuls quand le réseau revient ---------- */
+function cachePoseur(){try{return JSON.parse(localStorage.getItem('ges_cache_poseur')||'null')}catch(e){return null}}
+function memoriserPoseur(d){try{localStorage.setItem('ges_cache_poseur',JSON.stringify(d));localStorage.setItem('ges_tp',S.token)}catch(e){}
+  d.dossiers.forEach(x=>adresseChantier(x))} // garde la position des chantiers pour calculer la distance sans réseau
+const IDB=()=>new Promise((ok,ko)=>{const r=indexedDB.open('ges-crm',1);r.onupgradeneeded=()=>r.result.createObjectStore('envois',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+async function fileTx(mode,f){const db=await IDB();return new Promise((ok,ko)=>{const t=db.transaction('envois',mode),st=t.objectStore('envois');const res=f(st);t.oncomplete=()=>ok(res&&res.result!==undefined?res.result:res);t.onerror=()=>ko(t.error)})}
+const fileAjouter=x=>fileTx('readwrite',st=>st.add(Object.assign({cree:Date.now()},x)));
+const fileTout=()=>fileTx('readonly',st=>st.getAll());
+const fileRetirer=id=>fileTx('readwrite',st=>st.delete(id));
+S.file=[];
+async function rafraichirFile(){try{S.file=await fileTout()}catch(e){S.file=[]}}
+/** Ce qui attend encore d'être envoyé est déjà montré à l'écran (photos comptées, pose terminée). */
+function appliquerFile(d){(S.file||[]).forEach(e=>{const x=d.dossiers.find(y=>y.id===e.args[0]);if(!x)return;
+  if(e.fn==='envoyerPiece'){let P={};try{P=JSON.parse(x.pieces||'{}')}catch(er){}const pid=e.args[1],q=P[pid]=P[pid]||{};q.photos=(q.photos||[]).concat([Object.assign({attente:true},e.args[5])]);q.geo=e.args[5];x.pieces=JSON.stringify(P)}
+  if(e.fn==='changerEtape')x.etape=e.args[1]})}
+let envoiEnCours=false;
+async function viderFile(){if(envoiEnCours||!S.token)return;envoiEnCours=true;let n=0;
+  try{await rafraichirFile();for(const e of S.file){try{await api(e.fn,S.token,...e.args);await fileRetirer(e.id);n++}
+      catch(er){if(er.reseau||/Session/.test(er.message))break;await fileRetirer(e.id);toast('Envoi refusé : '+er.message)}}}
+  finally{envoiEnCours=false}
+  await rafraichirFile();if(n){toast(`${n} envoi(s) en attente parti(s) ✓`);try{await recharger()}catch(e){}}else if(S.vue==='Mes chantiers')vueChantiers()}
+window.addEventListener('online',viderFile);setInterval(()=>{if(navigator.onLine)viderFile()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&navigator.onLine)viderFile()});
+/** Envoi du poseur : tout de suite s'il y a du réseau, sinon gardé sur le téléphone. */
+async function envoyerOuGarder(fn,args){try{if(!navigator.onLine){const x=new Error('');x.reseau=true;throw x}await api(fn,S.token,...args);return 'envoye'}
+  catch(e){if(!e.reseau)throw e;await fileAjouter({fn,args});await rafraichirFile();appliquerFile(S.data);S.horsLigne=true;return 'garde'}}
 
 /* Espace poseur : ses chantiers, l'itinéraire, les photos, « pose terminée ». */
 function vueChantiers(){const D=S.data.dossiers.slice().sort((a,b)=>deFr(a.datePlanifiee).localeCompare(deFr(b.datePlanifiee))),ip=S.data.reglages.etapePose;
@@ -826,14 +856,19 @@ function vueChantiers(){const D=S.data.dossiers.slice().sort((a,b)=>deFr(a.dateP
     <div class="numc"><a class="tel" href="tel:${esc(d.telephone)}">${ico('appel').replace('<svg','<svg width="18" height="18"')} Appeler</a><a class="sec" style="text-decoration:none;padding:8px 12px;border-radius:10px;border:2px solid var(--trait)" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adr)}">Itinéraire</a></div></div>
     <div class="ligne" style="margin-top:12px;flex-wrap:wrap">${['photosAvant','photosApres'].map(pid=>{const x=(()=>{try{return JSON.parse(d.pieces||'{}')[pid]||{}}catch(e){return {}}})();const n=(x.photos||[]).length;return `<label class="sec" style="margin:0;cursor:pointer;padding:8px 12px;border-radius:10px;border:2px solid var(--trait)"><input type="file" accept="image/*" capture="environment" data-ph="${esc(d.id)}|${pid}" class="hide">📷 ${pid==='photosAvant'?'Photo avant':'Photo après'}${n?` <span class="pill p-vert">${n}</span>`:''}</label>`}).join('')}
     ${d.etape!==ip?`<button class="vert" data-fin="${esc(d.id)}">✓ Pose terminée</button>`:'<span class="pill p-vert">Posée</span>'}</div></div>`};
-  $('#m').innerHTML=tete(`${bonjour()} ${esc(prenom(S.data.moi.nom))} 👋`,'Tes chantiers, dans l\'ordre.')+`<div class="grille">${aVenir.map(carte).join('')||'<div class="carte vide">Aucun chantier planifié pour l\'instant.</div>'}</div>
+  const att=(S.file||[]).length;
+  $('#m').innerHTML=tete(`${bonjour()} ${esc(prenom(S.data.moi.nom))} 👋`,'Tes chantiers, dans l\'ordre.')+`${S.horsLigne||att?`<div class="carte bloc-hors" style="margin-bottom:14px">${S.horsLigne?'📵 Pas de réseau : tu peux continuer, les photos sont horodatées et géolocalisées tout de suite. ':''}${att?`<b>${att} envoi(s) en attente</b> sur ce téléphone, ils partiront tout seuls dès que le réseau revient.`:''}${att&&navigator.onLine?' <button class="sec petit" id="vf">Envoyer maintenant</button>':''}</div>`:''}<div class="grille">${aVenir.map(carte).join('')||'<div class="carte vide">Aucun chantier planifié pour l\'instant.</div>'}</div>
    ${faits.length?`<h2 style="margin-top:24px">Déjà posés</h2><div class="grille">${faits.slice(-10).reverse().map(carte).join('')}</div>`:''}`;
-  brancherTete();
+  brancherTete();if($('#vf'))$('#vf').onclick=viderFile;
   $$('[data-ph]').forEach(i=>i.onchange=async()=>{const [id,pid]=i.dataset.ph.split('|'),f=i.files[0],d=S.data.dossiers.find(x=>x.id===id);i.value='';if(!f)return;
     toast('📍 Position GPS et horodatage…');
-    try{const p=await photoChantier(d,pid,f);await api('envoyerPiece',S.token,id,pid,p.nom,'image/jpeg',p.b64,p.meta);
-      toast(p.dist!==''&&p.dist>500?`Photo envoyée, mais tu es à ${p.dist} m du chantier ⚠️`:'Photo horodatée et géolocalisée envoyée ✓');await recharger()}catch(e){alert(e.message)}});
-  $$('[data-fin]').forEach(b=>b.onclick=async()=>{if(!confirm('Confirmer que la pose est terminée ?'))return;try{await api('changerEtape',S.token,b.dataset.fin,ip);confettis();toast('Bravo, pose enregistrée 🎉');await recharger()}catch(e){toast(e.message)}})}
+    try{const p=await photoChantier(d,pid,f),r=await envoyerOuGarder('envoyerPiece',[id,pid,p.nom,'image/jpeg',p.b64,p.meta]);
+      const loin=p.dist!==''&&p.dist>500?` (tu es à ${p.dist} m du chantier ⚠️)`:'';
+      if(r==='envoye'){toast('Photo horodatée et géolocalisée envoyée ✓'+loin);await recharger()}else{toast('📵 Photo horodatée et géolocalisée, gardée sur le téléphone : elle partira dès que le réseau revient'+loin);vueChantiers()}}catch(e){alert(e.message)}});
+  $$('[data-fin]').forEach(b=>b.onclick=async()=>{const d=S.data.dossiers.find(x=>x.id===b.dataset.fin);let P={};try{P=JSON.parse(d.pieces||'{}')}catch(e){}
+    const manque=['photosAvant','photosApres'].filter(k=>!(P[k]&&P[k].geo));if(manque.length){alert('Avant de terminer, prends '+manque.map(k=>k==='photosAvant'?'la photo AVANT':'la photo APRÈS').join(' et ')+' sur place.');return}
+    if(!confirm('Confirmer que la pose est terminée ?'))return;
+    try{const r=await envoyerOuGarder('changerEtape',[d.id,ip]);confettis();if(r==='envoye'){toast('Bravo, pose enregistrée 🎉');await recharger()}else{toast('Pose terminée notée sur le téléphone, envoyée dès que le réseau revient 🎉');vueChantiers()}}catch(e){toast(e.message)}})}
 
 /* ---------- Télépros ---------- */
 function vueAppels(){const D=S.data.dossiers.filter(d=>['Nouveau','À rappeler'].includes(d.etape)&&d.zone!=='H3');
