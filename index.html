@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src https://script.google.com https://script.googleusercontent.com https://api-adresse.data.gouv.fr; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src https://script.google.com https://script.googleusercontent.com https://api-adresse.data.gouv.fr; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>CRM GES</title>
@@ -240,6 +240,8 @@ th{color:var(--doux);font-size:13px}
 <body>
 <div id="app"></div>
 <script>
+/* Le CRM ne doit jamais s'afficher dans le cadre d'un autre site (piège au clic). */
+if(window.top!==window.self){document.documentElement.style.display='none';try{window.top.location=window.location.href}catch(e){}}
 const S={token:null,data:null,vue:null,filtre:{},affichage:null};
 try{S.token=sessionStorage.getItem('ges_t')||localStorage.getItem('ges_tp')}catch(e){}
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
@@ -643,7 +645,7 @@ function vueLeadsDirection(){const L=ordreLeads(S.data.leads||[]),st=S.data.lead
   <div class="grille g2"><div class="carte"><h2>Par télépro</h2><table><thead><tr><th>Télépro</th><th>En cours</th><th>Clients ce mois</th><th>Fermés ce mois</th></tr></thead><tbody>
    ${T.map(t=>{const x=(st.parTelepro||{})[t.id]||{enCours:0,convertisMois:0,fermesMois:0};return `<tr><td>${esc(t.nom)}${t.actif?'':' <span class="pill">inactif</span>'}</td><td>${x.enCours}</td><td><b>${x.convertisMois}</b></td><td>${x.fermesMois}</td></tr>`}).join('')||'<tr><td colspan="4" class="mut">Aucun télépro. Invite-les dans Équipe, rôle Télépro.</td></tr>'}</tbody></table>
    ${st.nonAttribues?`<div class="alerte" style="margin-top:12px">${st.nonAttribues} lead(s) sans télépro. <button class="sec" id="rep">Les répartir</button></div>`:''}</div>
-  <div class="carte"><h2>Ajouter des leads</h2><p>Chaque fournisseur a son onglet dans le tableur : <b>${(S.data.fournisseurs||[]).map(esc).join(', ')||'Import'}</b>. Colle ses leads dedans, une ligne par contact. Les leads arrivent ici tout seuls (toutes les 2 minutes quand quelqu'un est connecté) et sont répartis entre les télépros. Les demandes du site sont aussi copiées dans l'onglet « Import – Site gesenergie.fr ».</p>
+  <div class="carte"><h2>Ajouter des leads</h2><p>Chaque fournisseur a son onglet dans le tableur : <b>${(S.data.ongletsImport||[]).map(esc).join(', ')||'Import'}</b>. Colle ses leads dedans, une ligne par contact. Les leads arrivent ici tout seuls (toutes les 2 minutes quand quelqu'un est connecté) et sont répartis entre les télépros. Les demandes du site sont aussi copiées dans l'onglet « Import – Site gesenergie.fr ».</p>
    <p class="mut">Colonnes : nom, prénom, téléphone, code postal, ville, email, fournisseur, source, date de la demande, référence, notes. Seuls le nom et le téléphone sont obligatoires ; une ligne refusée (doublon, numéro faux) passe en rouge avec la raison.</p>
    <div class="ligne"><a class="tel" style="background:var(--navy)" href="${esc(S.data.urlTableur||'#')}" target="_blank" rel="noopener">Ouvrir le tableur</a><button class="sec" id="nf">＋ Nouveau fournisseur</button></div>
    <p class="mut" style="margin-top:12px">Répartition : <b>${S.data.reglages.repartition==='manuel'?'manuelle':'automatique, équitable'}</b> (modifiable dans Réglages).</p></div></div>
