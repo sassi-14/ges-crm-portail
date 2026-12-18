@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src https://script.google.com https://script.googleusercontent.com https://api-adresse.data.gouv.fr; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <title>CRM GES</title>
@@ -227,6 +227,10 @@ th{color:var(--doux);font-size:13px}
 .suivants{display:flex;flex-wrap:wrap;gap:8px}.suivants span{background:#eef2f6;border-radius:99px;padding:5px 11px;font-size:13px}.bloc-hors{margin-top:14px;background:#fff6e8;border-color:#f3d19a;font-weight:600}
 .toast .lien{background:none;border:0;color:var(--orange);font-weight:800;margin-left:10px;cursor:pointer;text-decoration:underline}.chip.on{border-color:var(--orange);background:#fff6e8}
 @media (max-width:640px){.jour .grille.g3{grid-template-columns:repeat(3,1fr)!important;gap:8px}.jour .kpi{padding:10px}.jour .kpi .num{font-size:22px}.jour .kpi .l{font-size:12px}.res .r{text-align:left;font-size:14px;padding:10px}.raccourcis{display:none}.numc{align-items:stretch;width:100%;margin-top:10px}.appelant .ligne.entre{flex-direction:column}.res{grid-template-columns:1fr 1fr}.nomc{font-size:22px}}
+.planning .aplan{display:flex;flex-direction:column;gap:6px;max-height:380px;overflow:auto}.ligne-pl{text-align:left;color:var(--txt);background:#f6f8fb;border:1px solid var(--trait);border-radius:10px;padding:8px 10px;font-weight:400}
+.semaine td{vertical-align:top;min-width:110px}.semaine .pose{display:block;width:100%;text-align:left;color:var(--txt);background:#fff;border:1px solid var(--trait);border-left:4px solid;border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:13px;font-weight:700}
+.pt{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}tr.retard td{background:#fff5f5}.p-rouge{background:#ffe3e3;color:#c92a2a}
+.lien{background:none;border:0;padding:0;color:var(--navy);font-weight:700;text-decoration:underline;cursor:pointer}.chantier .numc{gap:8px}
 </style>
 </head>
 <body>
@@ -262,6 +266,8 @@ function confettis(){const d=document.createElement('div');d.className='confetti
 
 /* Icônes */
 const IC={
+ planning:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ camion:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
  accueil:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',
  dossiers:'<path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
  appel:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>',
@@ -333,9 +339,10 @@ async function deco(expire){if(S.token&&!expire){try{await api('deconnexion',S.t
 
 /* ---------- Navigation ---------- */
 const MENUS={
- pdg:[['Accueil','accueil'],['Leads','appel'],['Dossiers','dossiers'],['Régies','regies'],['Commissions','euro'],['Équipe','comptes'],['Connexions','journal'],['Réglages','reglages']],
+ pdg:[['Accueil','accueil'],['Leads','appel'],['Dossiers','dossiers'],['Planning','planning'],['Fournisseurs','camion'],['Régies','regies'],['Commissions','euro'],['Équipe','comptes'],['Connexions','journal'],['Réglages','reglages']],
  telepro:[['Mes leads','appel'],['Mes clients','dossiers']],
- regie:[['Mon espace','accueil'],['Mes dossiers','dossiers']]};
+ regie:[['Mon espace','accueil'],['Mes dossiers','dossiers']],
+ poseur:[['Mes chantiers','planning']]};
 async function recharger(){const J=S.data&&S.data.jour,d=await api('charger',S.token);if(J&&d.jour)['appels','joints','interesses'].forEach(k=>d.jour[k]=Math.max(d.jour[k]||0,J[k]||0));S.data=d;dessiner()}
 function dessiner(){const r=S.data.moi.role,M=MENUS[r];if(!S.vue||!M.some(m=>m[0]===S.vue))S.vue=M[0][0];
   const nouveaux=S.data.dossiers.filter(d=>d.etape===S.data.reglages.etapes[0]).length;
@@ -345,7 +352,7 @@ function dessiner(){const r=S.data.moi.role,M=MENUS[r];if(!S.vue||!M.some(m=>m[0
   <main id="m"></main></div><div id="couche"></div>`;
   $$('.nav button').forEach(b=>b.onclick=()=>{S.vue=b.dataset.v;dessiner();window.scrollTo(0,0)});
   $('#out').onclick=e=>{e.preventDefault();deco()};$('#mdp').onclick=e=>{e.preventDefault();modalMdp()};
-  ({'Accueil':vueAccueil,'Dossiers':vueDossiers,'Mes dossiers':vueDossiers,'Mes clients':vueDossiers,'Leads':vueLeadsDirection,'Mes leads':vueMesLeads,'Régies':vueRegies,'Commissions':vueCommissions,'Équipe':vueEquipe,'Connexions':vueConnexions,'Réglages':vueReglages,'À appeler':vueAppels,'Mon espace':vueRegie})[S.vue]();
+  ({'Accueil':vueAccueil,'Dossiers':vueDossiers,'Mes dossiers':vueDossiers,'Mes clients':vueDossiers,'Leads':vueLeadsDirection,'Mes leads':vueMesLeads,'Régies':vueRegies,'Commissions':vueCommissions,'Équipe':vueEquipe,'Connexions':vueConnexions,'Réglages':vueReglages,'À appeler':vueAppels,'Mon espace':vueRegie,'Planning':vuePlanning,'Fournisseurs':vueFournisseurs,'Mes chantiers':vueChantiers})[S.vue]();
   if(r==='regie')popupAlertes();
 }
 function tete(titre,sous,droite){return `<div class="tete ligne entre"><div><h1>${titre}</h1>${sous?`<p class="mut">${sous}</p>`:''}</div>
@@ -466,13 +473,14 @@ async function ouvrir(id){const R=S.data.moi.role,G=S.data.reglages;const d=id?S
    ${sel('chauffage','Chauffage actuel',d.chauffage,['Fioul','Gaz','Électrique','Bois','Propane','Autre'])}${sel('emetteurs','Émetteurs',d.emetteurs,['Radiateurs à eau','Plancher chauffant','Radiateurs électriques','Autre'])}
    ${sel('proprietaireOccupant','Propriétaire occupant',d.proprietaireOccupant,['Oui','Non'])}${sel('maisonPlus2ans','Maison de plus de 2 ans',d.maisonPlus2ans,['Oui','Non'])}${champ('dateVisite','Visite technique',isoDate(d.dateVisite),'datetime-local')}</div></div></details>
   ${R==='pdg'?`<details class="sec" ${id&&!d.regieId?'open':''}><summary>🤝 Affectation</summary><div><div class="grille g2" style="gap:0 14px">${sel('regieId','Régie',d.regieId,S.data.regies.map(r=>[r.id,r.nom]))}${sel('teleproId','Télépro',d.teleproId,tele.map(u=>[u.id,u.nom]))}</div></div></details>`:''}
+  ${R==='pdg'&&id?blocPose(d):''}
   <details class="sec"><summary>📝 Notes</summary><div><textarea id="notes" rows="3" aria-label="Notes">${esc(d.notes)}</textarea></div></details>
   <div class="ligne" style="margin-top:16px"><button class="gros" id="sv">${id?'Enregistrer':'Créer le dossier'}</button><span class="erreur" id="er" role="alert"></span></div>
   ${id&&R==='pdg'&&d.regieId?`<details class="sec"><summary>📣 Prévenir la régie</summary><div class="ligne"><input id="al" placeholder="Ex : il manque la taxe foncière…" style="flex:1"><button id="alb">Envoyer l'alerte</button></div></details>`:''}
   ${id&&R!=='regie'?`<details class="sec"><summary>📞 Appels</summary><div id="ap" class="mut">Chargement…</div></details>`:''}
   ${id&&R==='pdg'?`<details class="sec"><summary>🕓 Historique</summary><div id="hi" class="mut">Chargement…</div></details>`:''}
   </div></div>`;
-  const fermer=()=>$('#couche').innerHTML='';$('#fer').onclick=fermer;$('.panneau').onclick=e=>{if(e.target.classList.contains('panneau'))fermer()};
+  const fermer=()=>$('#couche').innerHTML='';$('#fer').onclick=fermer;if(R==='pdg'&&id)brancherPose(d);$('.panneau').onclick=e=>{if(e.target.classList.contains('panneau'))fermer()};
   document.onkeydown=e=>{if(e.key==='Escape'&&$('.panneau'))fermer()};
   const majProfil=()=>{const c=profil($('#cp').value,$('#nbPersonnes').value,$('#rfr').value);$('#prof').innerHTML=c?pill(c)+(c==='rose'?' <span class="mut">reste à charge</span>':''):'<span class="mut">rentre le revenu et les personnes</span>'};
   ['cp','nbPersonnes','rfr'].forEach(k=>$('#'+k).addEventListener('input',majProfil));
@@ -660,6 +668,144 @@ function brancherFeuillesData(){
   $('#scan').onclick=async()=>{const b=$('#scan');b.disabled=true;try{const r=await api('scannerData',S.token);toast(`${r.transferes} client(s) entré(s) dans le CRM${r.refuses?', '+r.refuses+' refusé(s)':''}`);await recharger()}catch(e){toast(e.message);b.disabled=false}};
   $$('[data-rf]').forEach(x=>x.onclick=async()=>{try{await api('retirerFeuilleData',S.token,x.dataset.rf);toast('Feuille retirée (rien n\'est effacé dedans)');recharger()}catch(e){toast(e.message)}})}
 
+/* ---------- Poseurs, planning, fournisseurs ---------- */
+const nomPoseur=id=>((S.data.poseurs||[]).find(p=>p.id===id)||{}).nom||'';
+const nomFourn=id=>((S.data.fournisseurs||[]).find(f=>f.id===id)||{}).nom||'?';
+const eur2=n=>n===''||n==null||isNaN(Number(n))?'—':Number(n).toLocaleString('fr-FR',{maximumFractionDigits:0})+' €';
+const isoJour=x=>{const d=new Date(x);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const deFr=t=>{const m=String(t||'').match(/^(\d\d)\/(\d\d)\/(\d{4})/);return m?m[3]+'-'+m[2]+'-'+m[1]:''};
+const COUL_POSEURS=['#2563eb','#d9480f','#2f9e44','#7c3aed','#c2255c','#0c8599','#e67700','#5c7cfa'];
+const couleurPoseur=id=>{const i=(S.data.poseurs||[]).findIndex(p=>p.id===id);return i<0?'#868e96':COUL_POSEURS[i%COUL_POSEURS.length]};
+function aPoser(){const E=S.data.reglages.etapes,iD=E.indexOf('Devis signé'),iP=E.indexOf(S.data.reglages.etapePose);
+  return S.data.dossiers.filter(d=>{const i=E.indexOf(d.etape);return i>=iD&&i<iP})}
+function blocPose(d){const C=(S.data.commandes||[]).filter(c=>c.dossierId===d.id),P=(S.data.poseurs||[]).filter(p=>p.actif);
+  return `<details class="sec" open><summary>🔧 Pose et matériel</summary><div>
+   <div class="grille g3" style="gap:0 14px">${sel('poPo','Poseur',d.poseurId,P.map(p=>[p.id,p.nom]))}${champ('poJo','Jour de pose',deFr(d.datePlanifiee),'date')}${sel('poCr','Créneau',d.creneauPose||'Journée',['Matin','Après-midi','Journée'])}</div>
+   <button class="sec" id="poOk">Enregistrer la pose</button>
+   <h3 style="margin:16px 0 6px">Matériel commandé</h3>
+   ${C.length?`<table><thead><tr><th>Fournisseur</th><th>Matériel</th><th>Montant HT</th><th>Statut</th><th>Facture</th></tr></thead><tbody>${C.map(c=>`<tr><td>${esc(nomFourn(c.fournisseurId))}</td><td>${esc(c.materiel)}</td><td>${eur2(c.montantHT)}</td><td>${esc(c.statut)}</td><td>${c.factureMontant?eur2(c.factureMontant)+(c.payee?' ✓ payée':' · éch. '+esc(String(c.echeance).slice(0,10))):'—'}</td></tr>`).join('')}</tbody></table>`:'<p class="mut">Aucune commande pour ce client.</p>'}
+   <button class="sec" id="poCmd" style="margin-top:8px">＋ Commander du matériel</button></div></details>`}
+function brancherPose(d){
+  $('#poOk').onclick=async()=>{try{await api('planifierPose',S.token,d.id,$('#poPo').value,$('#poJo').value,$('#poCr').value);toast('Pose enregistrée 📅');await recharger();ouvrir(d.id)}catch(e){toast(e.message)}};
+  $('#poCmd').onclick=()=>modalCommande({dossierId:d.id},()=>ouvrir(d.id))}
+
+/* Carte : le code postal est placé grâce à la base Adresse de l'État (api-adresse.data.gouv.fr), mis en cache dans le navigateur. */
+let LEAFLET=null;
+function chargerLeaflet(){if(window.L)return Promise.resolve();if(LEAFLET)return LEAFLET;
+  LEAFLET=new Promise((ok,ko)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
+    const j=document.createElement('script');j.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';j.onload=ok;j.onerror=()=>ko(new Error('Carte indisponible'));document.head.appendChild(j)});return LEAFLET}
+const GEO=(()=>{try{return JSON.parse(localStorage.getItem('ges_geo')||'{}')}catch(e){return {}}})();
+async function geo(cp,ville){const k=(cp||'')+'|'+(ville||'').toLowerCase();if(GEO[k])return GEO[k];if(!/^\d{5}$/.test(String(cp)))return null;
+  try{const r=await fetch('https://api-adresse.data.gouv.fr/search/?type=municipality&limit=1&q='+encodeURIComponent((ville||'')+' '+cp)+'&postcode='+cp,{credentials:'omit'});const j=await r.json();const f=j.features&&j.features[0];
+    if(!f)return null;GEO[k]=[f.geometry.coordinates[1],f.geometry.coordinates[0]];try{localStorage.setItem('ges_geo',JSON.stringify(GEO))}catch(e){}return GEO[k]}catch(e){return null}}
+function lundi(x){const d=new Date(x);d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
+function vuePlanning(){S.semaine=S.semaine||lundi(new Date());const L0=S.semaine,J=[0,1,2,3,4,5].map(i=>{const d=new Date(L0);d.setDate(d.getDate()+i);return d});
+  const P=(S.data.poseurs||[]),A=aPoser(),cle=x=>isoJour(x),planif=A.filter(d=>d.datePlanifiee&&J.some(j=>cle(j)===deFr(d.datePlanifiee))),reste=A.filter(d=>!d.datePlanifiee||!d.poseurId);
+  const fmtJ=d=>d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+  $('#m').innerHTML=tete('Planning des poses',`Semaine du ${L0.toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}`,`<div class="ligne"><button class="sec" id="sp">‹</button><button class="sec" id="sa">Cette semaine</button><button class="sec" id="ss">›</button></div>`)+`
+  <div class="grille g2 planning"><div class="carte" style="padding:0;overflow:hidden"><div id="carte" style="height:460px"></div></div>
+   <div class="carte"><h2>À planifier (${reste.length})</h2><p class="mut">Clients au devis signé sans poseur ou sans date. Clique sur un point de la carte ou sur un nom.</p>
+    <div class="aplan">${reste.map(d=>`<button class="ligne-pl" data-pl="${esc(d.id)}"><b>${esc((d.prenom+' '+d.nom).trim())}</b> <span class="mut">${esc(d.cp)} ${esc(d.ville)}</span> ${pill(d.couleur)}</button>`).join('')||'<p class="mut">Rien à planifier 👌</p>'}</div></div></div>
+  <div class="carte" style="margin-top:16px;overflow-x:auto"><h2>Semaine par poseur</h2><table class="semaine"><thead><tr><th>Poseur</th>${J.map(j=>`<th>${fmtJ(j)}</th>`).join('')}</tr></thead><tbody>
+   ${P.filter(p=>p.actif).map(p=>`<tr><td><span class="pt" style="background:${couleurPoseur(p.id)}"></span><b>${esc(p.nom)}</b><br><span class="mut">${esc(p.zone||'')}</span></td>${J.map(j=>`<td>${planif.filter(d=>d.poseurId===p.id&&deFr(d.datePlanifiee)===cle(j)).map(d=>`<button class="pose" data-pl="${esc(d.id)}" style="border-left-color:${couleurPoseur(p.id)}">${esc(d.nom)}<br><span class="mut">${esc(d.cp)} · ${esc(d.creneauPose||'')}</span></button>`).join('')}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="7" class="mut">Ajoute tes poseurs ci-dessous.</td></tr>`}
+  </tbody></table></div>
+  <div class="carte" style="margin-top:16px"><div class="ligne entre"><h2 style="margin:0">Poseurs</h2><button class="go" id="np">＋ Ajouter un poseur</button></div>
+   <table style="margin-top:10px"><thead><tr><th>Poseur</th><th>Téléphone</th><th>Zone</th><th>RGE</th><th>Tarif pose</th><th></th></tr></thead><tbody>
+   ${P.map(p=>`<tr><td><span class="pt" style="background:${couleurPoseur(p.id)}"></span><b>${esc(p.nom)}</b>${p.societe?'<br><span class="mut">'+esc(p.societe)+'</span>':''}${p.actif?'':' <span class="pill">inactif</span>'}</td><td>${esc(p.telephone)}</td><td>${esc(p.zone)}</td><td>${esc(p.rge)}</td><td>${eur2(p.tarifPose)}</td><td><button class="sec petit" data-ep="${esc(p.id)}">Modifier</button></td></tr>`).join('')||'<tr><td colspan="6" class="mut">Aucun poseur pour l\'instant.</td></tr>'}</tbody></table>
+   <p class="mut" style="margin-top:8px">Pour qu'un poseur voie ses chantiers et envoie ses photos : Équipe → Inviter quelqu'un → Poseur.</p></div>`;
+  brancherTete();
+  const ch=n=>{const d=new Date(S.semaine);d.setDate(d.getDate()+n);S.semaine=d;vuePlanning()};$('#sp').onclick=()=>ch(-7);$('#ss').onclick=()=>ch(7);$('#sa').onclick=()=>{S.semaine=lundi(new Date());vuePlanning()};
+  $$('[data-pl]').forEach(b=>b.onclick=()=>modalPlanifier(b.dataset.pl,J));
+  $('#np').onclick=()=>modalPoseur({});$$('[data-ep]').forEach(b=>b.onclick=()=>modalPoseur(P.find(p=>p.id===b.dataset.ep)));
+  chargerLeaflet().then(async()=>{if(!$('#carte'))return;const m=L.map('carte',{scrollWheelZoom:false}).setView([47.2,2.5],6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'© OpenStreetMap'}).addTo(m);
+    const pts=[];for(const d of A){const g=await geo(d.cp,d.ville);if(!g||!$('#carte'))continue;const planifie=planif.includes(d);
+      const c=L.circleMarker(g,{radius:planifie?9:7,color:'#fff',weight:2,fillColor:d.poseurId?couleurPoseur(d.poseurId):'#F39A2B',fillOpacity:.95}).addTo(m);
+      c.bindTooltip(`${esc((d.prenom+' '+d.nom).trim())} · ${esc(d.cp)}${d.poseurId?' · '+esc(nomPoseur(d.poseurId))+' '+esc(String(d.datePlanifiee).slice(0,5)):' · à planifier'}`);c.on('click',()=>modalPlanifier(d.id,J));pts.push(g)}
+    if(pts.length)m.fitBounds(pts,{padding:[30,30],maxZoom:10})}).catch(e=>{if($('#carte'))$('#carte').innerHTML='<p class="mut" style="padding:16px">Carte indisponible pour le moment.</p>'})}
+function modalPlanifier(id,J){const d=S.data.dossiers.find(x=>x.id===id),P=(S.data.poseurs||[]).filter(p=>p.actif),m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="tp"><h1 id="tp">${esc((d.prenom+' '+d.nom).trim())}</h1><p class="mut">${esc(d.adresse||'')} ${esc(d.cp)} ${esc(d.ville)} · ${esc(d.telephone)} · ${esc(d.etape)}</p>
+   <label>Poseur</label><div class="chips">${P.map(p=>`<button class="chip ${p.id===d.poseurId?'on':''}" data-p="${esc(p.id)}"><span class="pt" style="background:${couleurPoseur(p.id)}"></span>${esc(p.nom)}${p.zone?' · '+esc(p.zone):''}</button>`).join('')||'<span class="mut">Ajoute d\'abord un poseur.</span>'}</div>
+   <label style="margin-top:12px">Jour</label><div class="chips">${J.map(j=>`<button class="chip ${isoJour(j)===deFr(d.datePlanifiee)?'on':''}" data-j="${isoJour(j)}">${j.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})}</button>`).join('')}</div>
+   ${champ('pjA','ou une autre date',deFr(d.datePlanifiee),'date')}
+   <label>Créneau</label><div class="chips">${['Matin','Après-midi','Journée'].map(c=>`<button class="chip ${c===(d.creneauPose||'Journée')?'on':''}" data-c="${c}">${c}</button>`).join('')}</div>
+   <div class="ligne" style="margin-top:18px"><button class="go gros" id="ok">Planifier</button>${d.poseurId?'<button class="danger" id="dep">Déplanifier</button>':''}<button class="sec" id="fi">Ouvrir la fiche</button><button class="sec" id="an">Annuler</button></div><div class="erreur" id="er" role="alert"></div></div>`;
+  document.body.appendChild(m);let po=d.poseurId||'',jo=deFr(d.datePlanifiee),cr=d.creneauPose||'Journée';
+  const choix=(sel,f)=>m.querySelectorAll(sel).forEach(b=>b.onclick=()=>{m.querySelectorAll(sel).forEach(x=>x.classList.toggle('on',x===b));f(b)});
+  choix('[data-p]',b=>po=b.dataset.p);choix('[data-j]',b=>{jo=b.dataset.j;$('#pjA').value=jo});choix('[data-c]',b=>cr=b.dataset.c);$('#pjA').onchange=e=>{jo=e.target.value;m.querySelectorAll('[data-j]').forEach(x=>x.classList.toggle('on',x.dataset.j===jo))};
+  $('#an').onclick=()=>m.remove();$('#fi').onclick=()=>{m.remove();ouvrir(id)};
+  const go=async(p,j,c)=>{try{await api('planifierPose',S.token,id,p,j,c);m.remove();toast(p?'Pose planifiée 📅':'Pose déplanifiée');await recharger()}catch(e){$('#er').textContent=e.message}};
+  $('#ok').onclick=()=>{if(!po||!jo){$('#er').textContent='Choisis le poseur et le jour.';return}go(po,jo,cr)};if($('#dep'))$('#dep').onclick=()=>go('','','')}
+function modalPoseur(p){const m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="tpo"><h1 id="tpo">${p.id?'Modifier le poseur':'Nouveau poseur'}</h1>
+   <div class="grille g2" style="gap:0 14px">${champ('pn','Nom',p.nom)}${champ('ps','Société',p.societe)}${champ('pt','Téléphone',p.telephone,'tel')}${champ('pe','Email',p.email,'email')}
+   ${champ('pz','Zone (départements)',p.zone,'text','placeholder="27, 28, 78"')}${champ('pr','RGE (n° ou « oui »)',p.rge)}${champ('pta','Tarif par pose HT (€)',p.tarifPose,'number')}${p.id?sel('pa','Actif',p.actif?'Oui':'Non',['Oui','Non']):''}</div>
+   ${champ('pno','Notes',p.notes)}
+   <div class="ligne" style="margin-top:16px"><button class="go gros" id="ok">Enregistrer</button><button class="sec" id="an">Annuler</button></div><div class="erreur" id="er" role="alert"></div></div>`;
+  document.body.appendChild(m);$('#an').onclick=()=>m.remove();
+  $('#ok').onclick=async()=>{try{await api('enregistrerPoseur',S.token,{id:p.id,nom:$('#pn').value,societe:$('#ps').value,telephone:$('#pt').value,email:$('#pe').value,zone:$('#pz').value,rge:$('#pr').value,tarifPose:$('#pta').value,notes:$('#pno').value,actif:p.id?$('#pa').value==='Oui':true});m.remove();toast('Poseur enregistré ✓');await recharger()}catch(e){$('#er').textContent=e.message}}}
+
+function vueFournisseurs(){const F=S.data.fournisseurs||[],C=S.data.commandes||[],nomD=id=>{const d=S.data.dossiers.find(x=>x.id===id);return d?(d.prenom+' '+d.nom).trim():'?'};
+  const du=f=>C.filter(c=>c.fournisseurId===f&&c.factureMontant&&!c.payee).reduce((a,c)=>a+Number(c.factureMontant||0),0);
+  const totalDu=C.filter(c=>c.factureMontant&&!c.payee).reduce((a,c)=>a+Number(c.factureMontant||0),0),retard=C.filter(c=>c.enRetard);
+  const filtre=S.filtreCmd||'ouvertes',vis=C.filter(c=>filtre==='toutes'||(filtre==='impayees'?c.factureMontant&&!c.payee:c.statut!=='Annulée'&&!(c.payee&&c.statut==='Livrée'))).reverse();
+  $('#m').innerHTML=tete('Fournisseurs','Le matériel commandé pour chaque client et les factures à payer.',`<button class="go" id="nc">＋ Nouvelle commande</button>`)+`
+  <div class="grille g3" style="margin-bottom:16px"><div class="kpi"><div class="num">${eur2(totalDu)}</div><div class="l">factures à payer</div></div>
+   <div class="kpi"><div class="num" style="color:${retard.length?'var(--rouge)':'inherit'}">${retard.length}</div><div class="l">facture(s) en retard</div></div>
+   <div class="kpi"><div class="num">${C.filter(c=>c.statut==='Commandée').length}</div><div class="l">commande(s) en attente de livraison</div></div></div>
+  <div class="carte"><div class="ligne entre"><h2 style="margin:0">Commandes</h2><select id="fc" style="width:auto" aria-label="Filtre"><option value="ouvertes">En cours</option><option value="impayees" ${filtre==='impayees'?'selected':''}>Factures impayées</option><option value="toutes" ${filtre==='toutes'?'selected':''}>Toutes</option></select></div>
+   <div style="overflow-x:auto"><table style="margin-top:10px;min-width:720px"><thead><tr><th>Client</th><th>Fournisseur</th><th>Matériel</th><th>Montant HT</th><th>Statut</th><th>Facture</th><th>Échéance</th><th></th></tr></thead><tbody>
+   ${vis.map(c=>`<tr class="${c.enRetard?'retard':''}"><td><button class="lien" data-do="${esc(c.dossierId)}">${esc(nomD(c.dossierId))}</button></td><td>${esc(nomFourn(c.fournisseurId))}</td><td>${esc(c.materiel)}</td><td>${eur2(c.montantHT)}</td>
+    <td><select data-st="${esc(c.id)}" style="width:auto">${['À commander','Commandée','Livrée','Annulée'].map(x=>`<option ${x===c.statut?'selected':''}>${x}</option>`).join('')}</select></td>
+    <td>${c.factureMontant?eur2(c.factureMontant)+(c.factureNumero?'<br><span class="mut">n° '+esc(c.factureNumero)+'</span>':''):'—'}</td><td>${c.echeance?esc(String(c.echeance).slice(0,10)):'—'}${c.enRetard?' <span class="pill p-rouge">en retard</span>':''}</td>
+    <td class="ligne">${c.factureMontant?`<button class="${c.payee?'sec':'vert'} petit" data-pa="${esc(c.id)}">${c.payee?'Payée ✓':'Marquer payée'}</button>`:''}<button class="sec petit" data-ec="${esc(c.id)}">Modifier</button></td></tr>`).join('')||'<tr><td colspan="8" class="mut">Aucune commande.</td></tr>'}</tbody></table></div></div>
+  <div class="carte" style="margin-top:16px"><div class="ligne entre"><h2 style="margin:0">Fournisseurs</h2><button class="sec" id="nf2">＋ Ajouter un fournisseur</button></div>
+   <div style="overflow-x:auto"><table style="margin-top:10px;min-width:640px"><thead><tr><th>Fournisseur</th><th>Contact</th><th>Encours accordé</th><th>Délai de paiement</th><th>Dû aujourd'hui</th><th></th></tr></thead><tbody>
+   ${F.map(f=>{const d=du(f.id),plein=f.encours&&d>=Number(f.encours)*.9;return `<tr><td><b>${esc(f.nom)}</b>${f.actif?'':' <span class="pill">inactif</span>'}${f.notes?'<br><span class="mut">'+esc(f.notes)+'</span>':''}</td><td>${esc(f.contact)}${f.telephone?'<br>'+esc(f.telephone):''}</td><td>${eur2(f.encours)}</td><td>${f.delaiPaiement?esc(f.delaiPaiement)+' jours':'—'}</td><td>${eur2(d)}${plein?' <span class="pill p-orange">encours presque plein</span>':''}</td><td><button class="sec petit" data-ef="${esc(f.id)}">Modifier</button></td></tr>`}).join('')||'<tr><td colspan="6" class="mut">Aucun fournisseur.</td></tr>'}</tbody></table></div></div>`;
+  brancherTete();
+  $('#fc').onchange=e=>{S.filtreCmd=e.target.value;vueFournisseurs()};
+  $('#nc').onclick=()=>modalCommande({},vueFournisseurs);$('#nf2').onclick=()=>modalFournisseur({});
+  $$('[data-ef]').forEach(b=>b.onclick=()=>modalFournisseur(F.find(f=>f.id===b.dataset.ef)));
+  $$('[data-ec]').forEach(b=>b.onclick=()=>modalCommande(C.find(c=>c.id===b.dataset.ec),vueFournisseurs));
+  $$('[data-do]').forEach(b=>b.onclick=()=>ouvrir(b.dataset.do));
+  const maj=async(c,ch)=>{try{await api('enregistrerCommande',S.token,Object.assign({id:c.id,dossierId:c.dossierId,fournisseurId:c.fournisseurId},ch));toast('Enregistré ✓');await recharger()}catch(e){toast(e.message)}};
+  $$('[data-st]').forEach(x=>x.onchange=()=>maj(C.find(c=>c.id===x.dataset.st),{statut:x.value}));
+  $$('[data-pa]').forEach(x=>x.onclick=()=>{const c=C.find(c=>c.id===x.dataset.pa);maj(c,{payee:!c.payee})})}
+function modalFournisseur(f){const m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="tfo"><h1 id="tfo">${f.id?esc(f.nom):'Nouveau fournisseur'}</h1>
+   <div class="grille g2" style="gap:0 14px">${champ('fn','Nom',f.nom)}${champ('fct','Contact',f.contact)}${champ('ft','Téléphone',f.telephone,'tel')}${champ('fe','Email',f.email,'email')}
+   ${champ('fen','Encours accordé (€)',f.encours,'number')}${champ('fd','Délai de paiement (jours)',f.delaiPaiement,'number')}${champ('fco','Conditions',f.conditions,'text','placeholder="ex : 45 jours fin de mois, franco 1 500 €"')}${f.id?sel('fa','Actif',f.actif?'Oui':'Non',['Oui','Non']):''}</div>
+   ${champ('fno','Notes',f.notes)}
+   <div class="ligne" style="margin-top:16px"><button class="go gros" id="ok">Enregistrer</button><button class="sec" id="an">Annuler</button></div><div class="erreur" id="er" role="alert"></div></div>`;
+  document.body.appendChild(m);$('#an').onclick=()=>m.remove();
+  $('#ok').onclick=async()=>{try{await api('enregistrerFournisseur',S.token,{id:f.id,nom:$('#fn').value,contact:$('#fct').value,telephone:$('#ft').value,email:$('#fe').value,encours:$('#fen').value,delaiPaiement:$('#fd').value,conditions:$('#fco').value,notes:$('#fno').value,actif:f.id?$('#fa').value==='Oui':true});m.remove();toast('Fournisseur enregistré ✓');await recharger()}catch(e){$('#er').textContent=e.message}}}
+function modalCommande(c,apres){const F=(S.data.fournisseurs||[]).filter(f=>f.actif),D=c.dossierId?S.data.dossiers.filter(d=>d.id===c.dossierId):aPoser().concat(S.data.dossiers.filter(d=>d.id===c.dossierId)),m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="tco"><h1 id="tco">${c.id?'Modifier la commande':'Commander du matériel'}</h1>
+   <div class="grille g2" style="gap:0 14px">${sel('cd','Client',c.dossierId,D.map(d=>[d.id,(d.prenom+' '+d.nom).trim()+' · '+d.cp]))}${sel('cf','Fournisseur',c.fournisseurId,F.map(f=>[f.id,f.nom]))}
+   ${champ('cm','Matériel',c.materiel,'text','placeholder="ex : PAC air/eau 11 kW + ballon"')}${champ('cmo','Montant HT (€)',c.montantHT,'number')}
+   ${champ('cfn','N° de facture',c.factureNumero)}${champ('cfm','Montant de la facture TTC (€)',c.factureMontant,'number')}${champ('ce','Échéance (vide = délai du fournisseur)',deFr(c.echeance),'date')}${sel('cs','Statut',c.statut||'À commander',['À commander','Commandée','Livrée','Annulée'])}</div>
+   ${champ('cno','Notes',c.notes)}
+   <div class="ligne" style="margin-top:16px"><button class="go gros" id="ok">Enregistrer</button><button class="sec" id="an">Annuler</button></div><div class="erreur" id="er" role="alert"></div></div>`;
+  document.body.appendChild(m);$('#an').onclick=()=>m.remove();
+  $('#ok').onclick=async()=>{try{const x={id:c.id,dossierId:$('#cd').value,fournisseurId:$('#cf').value,materiel:$('#cm').value,montantHT:$('#cmo').value,factureNumero:$('#cfn').value,factureMontant:$('#cfm').value,statut:$('#cs').value,notes:$('#cno').value};if($('#ce').value)x.echeance=$('#ce').value;
+    await api('enregistrerCommande',S.token,x);m.remove();toast('Commande enregistrée ✓');await recharger();if(apres&&S.vue!=='Fournisseurs')apres()}catch(e){$('#er').textContent=e.message}}}
+
+/* Espace poseur : ses chantiers, l'itinéraire, les photos, « pose terminée ». */
+function vueChantiers(){const D=S.data.dossiers.slice().sort((a,b)=>deFr(a.datePlanifiee).localeCompare(deFr(b.datePlanifiee))),ip=S.data.reglages.etapePose;
+  const aVenir=D.filter(d=>d.etape!==ip),faits=D.filter(d=>d.etape===ip);
+  const carte=d=>{const adr=[d.adresse,d.cp,d.ville].filter(Boolean).join(' ');return `<div class="carte chantier"><div class="ligne entre"><div><div class="mut">${d.datePlanifiee?esc(String(d.datePlanifiee).slice(0,10))+' · '+esc(d.creneauPose||''):'Date à venir'}</div>
+    <div class="nomc" style="font-size:20px">${esc((d.prenom+' '+d.nom).trim())}</div><div>${esc(adr)}</div><div class="mut">${esc(d.chauffage||'')}${d.surface?' · '+esc(d.surface)+' m²':''}${d.emetteurs?' · '+esc(d.emetteurs):''}</div>${d.notes?`<div class="notesc">${esc(d.notes)}</div>`:''}</div>
+    <div class="numc"><a class="tel" href="tel:${esc(d.telephone)}">${ico('appel').replace('<svg','<svg width="18" height="18"')} Appeler</a><a class="sec" style="text-decoration:none;padding:8px 12px;border-radius:10px;border:2px solid var(--trait)" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(adr)}">Itinéraire</a></div></div>
+    <div class="ligne" style="margin-top:12px;flex-wrap:wrap">${['photosAvant','photosApres'].map(pid=>{const x=(()=>{try{return JSON.parse(d.pieces||'{}')[pid]||{}}catch(e){return {}}})();return `<label class="sec" style="margin:0;cursor:pointer;padding:8px 12px;border-radius:10px;border:2px solid var(--trait)"><input type="file" accept="image/*" capture="environment" data-ph="${esc(d.id)}|${pid}" class="hide">${x.nom?'✓ ':'📷 '}${pid==='photosAvant'?'Photos avant':'Photos après'}</label>`}).join('')}
+    ${d.etape!==ip?`<button class="vert" data-fin="${esc(d.id)}">✓ Pose terminée</button>`:'<span class="pill p-vert">Posée</span>'}</div></div>`};
+  $('#m').innerHTML=tete(`${bonjour()} ${esc(prenom(S.data.moi.nom))} 👋`,'Tes chantiers, dans l\'ordre.')+`<div class="grille">${aVenir.map(carte).join('')||'<div class="carte vide">Aucun chantier planifié pour l\'instant.</div>'}</div>
+   ${faits.length?`<h2 style="margin-top:24px">Déjà posés</h2><div class="grille">${faits.slice(-10).reverse().map(carte).join('')}</div>`:''}`;
+  brancherTete();
+  $$('[data-ph]').forEach(i=>i.onchange=async()=>{const [id,pid]=i.dataset.ph.split('|'),f=i.files[0];if(!f)return;if(f.size>10e6){toast('Photo trop lourde (10 Mo max)');return}
+    toast('Envoi de la photo…');const b64=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.readAsDataURL(f)});
+    try{await api('envoyerPiece',S.token,id,pid,f.name,f.type||'image/jpeg',b64);toast('Photo envoyée ✓');await recharger()}catch(e){toast(e.message)}});
+  $$('[data-fin]').forEach(b=>b.onclick=async()=>{if(!confirm('Confirmer que la pose est terminée ?'))return;try{await api('changerEtape',S.token,b.dataset.fin,ip);confettis();toast('Bravo, pose enregistrée 🎉');await recharger()}catch(e){toast(e.message)}})}
+
 /* ---------- Télépros ---------- */
 function vueAppels(){const D=S.data.dossiers.filter(d=>['Nouveau','À rappeler'].includes(d.etape)&&d.zone!=='H3');
   const ok=D.filter(d=>d.appel&&d.appel.ok),bloques=D.filter(d=>!d.appel||!d.appel.ok);
@@ -741,13 +887,14 @@ function vueEquipe(){const U=S.data.utilisateurs;
 }
 function modalInviter(){const d=document.createElement('div');d.className='modal';d.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="ti"><h1 id="ti">Inviter quelqu'un</h1>
   <p class="mut">Il recevra un mail avec son lien perso.</p>${champ('un','Prénom et nom','')}${champ('ue','Adresse mail','','email')}
-  <label>Son rôle</label><div class="chips" id="roles">${[['pdg','Direction : voit tout'],['telepro','Télépro : les dossiers à appeler'],['regie','Régie : ses dossiers et sa commission']].map(([v,t])=>`<button class="chip" data-role="${v}">${t}</button>`).join('')}</div>
+  <label>Son rôle</label><div class="chips" id="roles">${[['pdg','Direction : voit tout'],['telepro','Télépro : les dossiers à appeler'],['regie','Régie : ses dossiers et sa commission'],['poseur','Poseur : ses chantiers et ses photos']].map(([v,t])=>`<button class="chip" data-role="${v}">${t}</button>`).join('')}</div>
   <div id="urg" class="hide">${sel('ug','Quelle régie',' ',S.data.regies.map(r=>[r.id,r.nom]))}</div>
+  <div id="upg" class="hide">${sel('upo','Quelle fiche poseur',' ',(S.data.poseurs||[]).map(p=>[p.id,p.nom+(p.societe?' ('+p.societe+')':'')]))}</div>
   <div class="ligne" style="margin-top:18px"><button class="go gros" id="ok">Envoyer l'invitation</button><button class="sec" id="an">Annuler</button></div><div class="erreur" id="er" role="alert"></div></div>`;
   document.body.appendChild(d);$('#un').focus();let role='';$('#an').onclick=()=>d.remove();
-  d.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=b.dataset.role;d.querySelectorAll('[data-role]').forEach(x=>x.classList.toggle('on',x===b));$('#urg').classList.toggle('hide',role!=='regie')});
+  d.querySelectorAll('[data-role]').forEach(b=>b.onclick=()=>{role=b.dataset.role;d.querySelectorAll('[data-role]').forEach(x=>x.classList.toggle('on',x===b));$('#urg').classList.toggle('hide',role!=='regie');$('#upg').classList.toggle('hide',role!=='poseur')});
   $('#ok').onclick=async()=>{if(!role){$('#er').textContent='Choisis un rôle.';return}$('#ok').disabled=true;
-    try{const r=await api('creerUtilisateur',S.token,{nom:$('#un').value.trim(),email:$('#ue').value,role,regieId:$('#ug').value});d.remove();montrerInvitation(r)}catch(e){$('#er').textContent=e.message;$('#ok').disabled=false}};
+    try{const r=await api('creerUtilisateur',S.token,{nom:$('#un').value.trim(),email:$('#ue').value,role,regieId:$('#ug').value,poseurId:$('#upo').value});d.remove();montrerInvitation(r)}catch(e){$('#er').textContent=e.message;$('#ok').disabled=false}};
 }
 function montrerInvitation(r){const d=document.createElement('div');d.className='modal';
   const wa='https://wa.me/?text='+encodeURIComponent('Salut ! Voici ton lien pour accéder au CRM GES (valable 7 jours, il est perso) : '+r.lien);
