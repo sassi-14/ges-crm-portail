@@ -218,6 +218,15 @@ th{color:var(--doux);font-size:13px}
 @keyframes tombe{to{transform:translateY(105vh) rotate(540deg);opacity:.9}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.confetti{display:none}}
 .profil{min-height:44px;display:flex;align-items:center;gap:8px}.profil .pill{font-size:15px;padding:8px 14px}
+.jour .kpi .num{font-size:30px}.barre{height:10px;background:#e9eef3;border-radius:99px;overflow:hidden}.barre i{display:block;height:100%;background:linear-gradient(90deg,var(--orange),var(--vert));border-radius:99px;transition:width .4s}
+.appelant{margin-top:16px;border:2px solid var(--navy)}.nomc{font:800 26px Montserrat,sans-serif;color:var(--navy)}.notesc{margin-top:8px;background:#f6f8fb;border-radius:10px;padding:8px 10px;font-size:14px;max-width:560px}
+.numc{display:flex;flex-direction:column;gap:6px;align-items:flex-end}.tel.gros{font-size:20px;padding:12px 18px}.sec.petit{padding:5px 10px;font-size:13px}
+.res{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:16px}.res .r{display:flex;align-items:center;gap:8px;justify-content:flex-start;padding:14px;border-radius:12px;border:2px solid var(--trait);background:#fff;font-weight:700;font-size:15px;color:var(--txt);min-height:52px}
+.res .r:hover:not(:disabled){border-color:var(--navy)}.res .r.ok{border-color:var(--vert);color:#2f7a22;background:#f1f9ee}.res .r.fin{color:#9b2c2c}.res .r:disabled{opacity:.45}
+.res kbd{font:700 12px ui-monospace,monospace;background:#eef2f6;border-radius:6px;padding:2px 6px;color:var(--navy)}.script{margin-top:14px}.script summary{cursor:pointer;font-weight:700;color:var(--navy)}.script ol{margin:8px 0 0;padding-left:20px;line-height:1.6}
+.suivants{display:flex;flex-wrap:wrap;gap:8px}.suivants span{background:#eef2f6;border-radius:99px;padding:5px 11px;font-size:13px}.bloc-hors{margin-top:14px;background:#fff6e8;border-color:#f3d19a;font-weight:600}
+.toast .lien{background:none;border:0;color:var(--orange);font-weight:800;margin-left:10px;cursor:pointer;text-decoration:underline}.chip.on{border-color:var(--orange);background:#fff6e8}
+@media (max-width:640px){.jour .grille.g3{grid-template-columns:repeat(3,1fr)!important;gap:8px}.jour .kpi{padding:10px}.jour .kpi .num{font-size:22px}.jour .kpi .l{font-size:12px}.res .r{text-align:left;font-size:14px;padding:10px}.raccourcis{display:none}.numc{align-items:stretch;width:100%;margin-top:10px}.appelant .ligne.entre{flex-direction:column}.res{grid-template-columns:1fr 1fr}.nomc{font-size:22px}}
 </style>
 </head>
 <body>
@@ -327,7 +336,7 @@ const MENUS={
  pdg:[['Accueil','accueil'],['Leads','appel'],['Dossiers','dossiers'],['Régies','regies'],['Commissions','euro'],['Équipe','comptes'],['Connexions','journal'],['Réglages','reglages']],
  telepro:[['Mes leads','appel'],['Mes clients','dossiers']],
  regie:[['Mon espace','accueil'],['Mes dossiers','dossiers']]};
-async function recharger(){S.data=await api('charger',S.token);dessiner()}
+async function recharger(){const J=S.data&&S.data.jour,d=await api('charger',S.token);if(J&&d.jour)['appels','joints','interesses'].forEach(k=>d.jour[k]=Math.max(d.jour[k]||0,J[k]||0));S.data=d;dessiner()}
 function dessiner(){const r=S.data.moi.role,M=MENUS[r];if(!S.vue||!M.some(m=>m[0]===S.vue))S.vue=M[0][0];
   const nouveaux=S.data.dossiers.filter(d=>d.etape===S.data.reglages.etapes[0]).length;
   $('#app').innerHTML=`<div class="app"><aside class="cote"><div class="logo">G<b>E</b>S · CRM</div><nav class="nav" aria-label="Menu">
@@ -490,16 +499,70 @@ async function ouvrir(id){const R=S.data.moi.role,G=S.data.reglages;const d=id?S
 /* ---------- Leads ---------- */
 const RES_FIN={'Pas intéressé':'p-rouge','Hors critères':'p-rouge','Faux numéro':'p-rouge','Ne plus appeler':'p-rouge'};
 function ordreLeads(L){return L.slice().sort((a,b)=>(b.rappelDu?1:0)-(a.rappelDu?1:0)||(a.statut==='À rappeler'&&!a.rappelDu)-(b.statut==='À rappeler'&&!b.rappelDu)||String(a.recu).localeCompare(String(b.recu)))}
-function vueMesLeads(){const L=ordreLeads(S.data.leads||[]),st=S.data.leadsStats||{};
-  const dispo=L.filter(l=>l.appel.ok&&(l.statut==='À appeler'||l.rappelDu)),attente=L.filter(l=>!dispo.includes(l));
-  $('#m').innerHTML=tete(`${bonjour()} ${esc(prenom(S.data.moi.nom))} 👋`,'Appelle, puis note le résultat. Un client intéressé devient un dossier dans « Mes clients ».')+`
-  <div class="grille g3" style="margin-bottom:18px"><div class="kpi"><div class="num" style="color:var(--vert)">${dispo.length}</div><div class="l">à appeler maintenant</div></div>
-  <div class="kpi"><div class="num">${st.aRappeler||0}</div><div class="l">rappels prévus</div></div>
-  <div class="kpi"><div class="num" style="color:var(--orange)">${st.convertisMois||0}</div><div class="l">clients gagnés ce mois 🔥</div></div></div>
-  <div class="grille">${dispo.concat(attente).map(carteLead).join('')||'<div class="carte vide">Aucun lead pour l\'instant ☕<br>Les nouveaux arrivent tout seuls ici.</div>'}</div>
-  <p class="mut" style="margin-top:16px">Appels en semaine, 10 h-13 h et 14 h-20 h, 4 essais maximum sur 30 jours. Si la personne demande à ne plus être appelée, clique sur « Ne plus appeler ».</p>`;
-  brancherTete();brancherLeads();
+/* Mode appel : un client à la fois, résultat en un clic (ou une touche), le suivant arrive tout seul. */
+const RESULTATS=[['Intéressé','✓ Intéressé','ok'],['Pas de réponse','Pas de réponse',''],['Messagerie','Messagerie',''],['À rappeler','📅 À rappeler',''],
+  ['Pas intéressé','Pas intéressé','fin'],['Hors critères','Hors critères','fin'],['Faux numéro','Faux numéro','fin'],['Ne plus appeler','Ne plus appeler','fin']];
+const OBJECTIF_APPELS=80;
+function creneauOuvert(){const d=new Date(),j=d.getDay(),h=d.getHours()+d.getMinutes()/60;return j>=1&&j<=5&&((h>=10&&h<13)||(h>=14&&h<20))}
+function fileLeads(){const F=S.faits||{},lim=Date.now()-2*36e5;return (S.data.leads||[]).filter(l=>!S.enCours?.has(l.id)&&!(F[l.id]>lim)&&(l.statut==='À appeler'||l.rappelDu||(l.statut==='À rappeler'&&!l.rappelLe)))}
+function vueMesLeads(){
+  if(S.listeLeads)return vueListeLeads();
+  const F=fileLeads(),l=F[0],J=S.data.jour||{appels:0,joints:0,interesses:0},ouvert=creneauOuvert(),pct=Math.min(100,Math.round(J.appels/OBJECTIF_APPELS*100));
+  const nom=l?esc((l.prenom+' '+l.nom).trim()||'Sans nom'):'';
+  $('#m').innerHTML=tete(`${bonjour()} ${esc(prenom(S.data.moi.nom))} 👋`,'',`<button class="sec" id="vl">Voir la liste</button>`)+`
+  <div class="jour carte"><div class="ligne entre"><b>Aujourd'hui</b><span class="mut">${(S.data.leadsTotal||0).toLocaleString('fr-FR')} contacts dans ta liste</span></div>
+   <div class="grille g3" style="margin:10px 0"><div class="kpi"><div class="num">${J.appels}</div><div class="l">appels</div></div>
+   <div class="kpi"><div class="num" style="color:var(--navy)">${J.joints}</div><div class="l">personnes jointes</div></div>
+   <div class="kpi"><div class="num" style="color:var(--vert)">${J.interesses}</div><div class="l">intéressés 🔥</div></div></div>
+   <div class="barre" role="progressbar" aria-valuenow="${J.appels}" aria-valuemax="${OBJECTIF_APPELS}" aria-label="Objectif du jour"><i style="width:${pct}%"></i></div>
+   <p class="mut" style="margin:6px 0 0">Objectif : ${OBJECTIF_APPELS} appels${J.appels>=OBJECTIF_APPELS?' — atteint, bravo 🎉':''}</p></div>
+  ${!ouvert?`<div class="carte bloc-hors">⏸ Hors créneau d'appel. On appelle en semaine, de 10 h à 13 h et de 14 h à 20 h.</div>`:''}
+  ${l?`<section class="appelant carte" aria-label="Client à appeler">
+   <div class="ligne entre" style="align-items:flex-start"><div><div class="nomc">${nom}</div>
+    <div class="mut">${esc(l.cp)} ${esc(l.ville)} · ${esc(l.fournisseur||l.source||'')} · essai ${l.appel.tentatives30j+1}/4</div>
+    ${l.statut==='À rappeler'?`<div class="pill p-orange" style="margin-top:6px">📅 Rappel prévu ${esc(l.rappelLe)}</div>`:''}
+    ${l.notes?`<div class="notesc">${esc(l.notes).replace(/\n/g,'<br>')}</div>`:''}</div>
+    <div class="numc"><a class="tel gros" id="tel" href="tel:${esc(l.telephone)}">${ico('appel').replace('<svg','<svg width="22" height="22"')} ${esc(String(l.telephone).replace(/(\d\d)(?=\d)/g,'$1 '))}</a>
+    <button class="sec petit" id="cp">Copier le numéro</button></div></div>
+   ${l.appel.ok?'':`<p style="color:var(--rouge);font-weight:700">${esc(l.appel.raisons[0]||'')}</p>`}
+   <div class="res">${RESULTATS.map(([r,t,c],k)=>`<button class="r ${c}" data-res="${esc(r)}" ${ouvert&&l.appel.ok?'':'disabled'}><kbd>${k+1}</kbd>${t}</button>`).join('')}</div>
+   <details class="script"><summary>Aide-mémoire pour l'appel</summary><ol>
+    <li>Se présenter : « Bonjour, [ton prénom] de GES, je vous appelle au sujet de votre projet de chauffage. »</li>
+    <li>Propriétaire ou locataire ? Maison individuelle ? Depuis plus de 2 ans ?</li>
+    <li>Chauffage actuel (fioul, gaz, électrique…) et surface chauffée.</li>
+    <li>Nombre de personnes au foyer et revenu fiscal de référence (sur l'avis d'impôt) : le profil se calcule tout seul.</li>
+    <li>Ne jamais promettre de montant d'aide ni de travaux « gratuits » : un conseiller fait l'étude.</li></ol></details>
+  </section>
+  ${F.length>1?`<p class="mut" style="margin:14px 0 6px">Ensuite :</p><div class="suivants">${F.slice(1,5).map(x=>`<span>${esc((x.prenom+' '+x.nom).trim())} · ${esc(x.cp)}</span>`).join('')}</div>`:''}`
+  :`<div class="carte vide">Plus personne à appeler pour l'instant ☕<br>Les rappels programmés reviendront tout seuls à l'heure prévue.</div>`}
+  <p class="mut raccourcis" style="margin-top:16px">Raccourcis clavier : touches 1 à 8 pour le résultat, A pour appeler.</p>`;
+  brancherTete();
+  $('#vl').onclick=()=>{S.listeLeads=true;vueMesLeads()};
+  if(!l)return;
+  $('#cp').onclick=()=>{navigator.clipboard?.writeText(l.telephone).then(()=>toast('Numéro copié'),()=>toast(l.telephone))};
+  $$('[data-res]').forEach(b=>b.onclick=()=>resultatLead(l,b.dataset.res));
 }
+function vueListeLeads(){const L=S.data.leads||[];
+  $('#m').innerHTML=tete('Ma liste','Les prochains contacts, dans l\'ordre d\'appel.',`<button class="go" id="ma">Mode appel</button>`)+`<div class="grille">${L.map(carteLead).join('')||'<div class="carte vide">Aucun lead pour l\'instant ☕</div>'}</div>`;
+  brancherTete();brancherLeads();$('#ma').onclick=()=>{S.listeLeads=false;vueMesLeads()}}
+/* Résultat noté tout de suite à l'écran, envoyé au serveur en arrière-plan (4 s pour annuler un lead fermé). */
+function resultatLead(l,r){
+  if(r==='Intéressé')return modalInteresse(l);
+  if(r==='À rappeler')return modalRappel(l);
+  S.enCours=S.enCours||new Set();S.enCours.add(l.id);
+  const J=S.data.jour=S.data.jour||{appels:0,joints:0,interesses:0};J.appels++;if(!['Pas de réponse','Messagerie','Faux numéro'].includes(r))J.joints++;
+  let annule=false;const envoi=async()=>{if(annule)return;try{await api('traiterLead',S.token,l.id,r,{});retirerLead(l.id)}catch(e){S.enCours.delete(l.id);J.appels--;toast(e.message);vueMesLeads()}};
+  if(RES_FIN[r]){const t=toastAnnuler(`${(l.prenom+' '+l.nom).trim()} : ${r}`,()=>{annule=true;S.enCours.delete(l.id);J.appels--;if(r!=='Faux numéro')J.joints--;vueMesLeads()});setTimeout(envoi,4000)}
+  else{toast(r==='Pas de réponse'||r==='Messagerie'?'Noté, on réessaiera plus tard':'Noté');envoi()}
+  vueMesLeads();completerFile();
+}
+function retirerLead(id){(S.faits=S.faits||{})[id]=Date.now();S.data.leads=(S.data.leads||[]).filter(x=>x.id!==id);S.enCours?.delete(id);S.data.leadsTotal=Math.max(0,(S.data.leadsTotal||1)-1)}
+async function completerFile(){if(S.charge||fileLeads().length>8)return;S.charge=true;try{const d=await api('charger',S.token);const J=S.data.jour||{};if(d.jour)['appels','joints','interesses'].forEach(k=>d.jour[k]=Math.max(d.jour[k]||0,J[k]||0));S.data=Object.assign(S.data,d);if(S.vue==='Mes leads'&&!$('.modal'))vueMesLeads()}catch(e){}S.charge=false}
+function toastAnnuler(t,annuler){const d=document.createElement('div');d.className='toast';d.setAttribute('role','status');d.innerHTML=`${esc(t)} <button class="lien">Annuler</button>`;document.body.appendChild(d);
+  d.querySelector('button').onclick=()=>{annuler();d.remove()};setTimeout(()=>d.remove(),4000);return d}
+document.addEventListener('keydown',e=>{if(S.vue!=='Mes leads'||S.listeLeads||$('.modal')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
+  const n=Number(e.key);if(n>=1&&n<=8){const b=$$('[data-res]')[n-1];if(b&&!b.disabled){e.preventDefault();b.click()}}
+  else if(e.key.toLowerCase()==='a'&&$('#tel')){e.preventDefault();$('#tel').click()}});
 function carteLead(l){const ok=l.appel.ok,rap=l.statut==='À rappeler';
   return `<div class="appel ${ok?'':'bloque'}" style="grid-template-columns:1fr"><div class="ligne entre"><div><b style="font-size:17px">${esc((l.prenom+' '+l.nom).trim())}</b>
   ${rap?`<span class="pill ${l.rappelDu?'p-orange':''}">📅 rappel ${esc(l.rappelLe)}</span>`:''}<br>
@@ -524,22 +587,33 @@ function brancherLeads(){$$('[data-lead]').forEach(b=>b.onclick=()=>{const id=b.
 function modalRappel(l){const d=document.createElement('div');d.className='modal';const demain=new Date(Date.now()+864e5);demain.setHours(10,30,0,0);
   const v=new Date(demain-demain.getTimezoneOffset()*6e4).toISOString().slice(0,16);
   d.innerHTML=`<div role="dialog" aria-modal="true"><h1>Quand rappeler ${esc(prenom(l.prenom||l.nom))} ?</h1>
+  <div class="chips" style="margin:6px 0 12px">${rappelsRapides().map(([t,d],k)=>`<button class="chip" data-rr="${k}">${t}</button>`).join('')}</div>
   <label for="rl">Date et heure</label><input id="rl" type="datetime-local" value="${v}"><label for="rn">Note (facultatif)</label><input id="rn" placeholder="Ex : rappeler après 18 h, voir avec sa femme">
   <div class="ligne" style="margin-top:16px"><button class="go" id="ok">Programmer le rappel</button><button class="sec" id="an">Annuler</button></div><div class="erreur" id="er" role="alert"></div></div>`;
   document.body.appendChild(d);$('#an').onclick=()=>d.remove();
-  $('#ok').onclick=async()=>{try{await api('traiterLead',S.token,l.id,'À rappeler',{rappelLe:$('#rl').value,note:$('#rn').value});d.remove();toast('Rappel programmé 📅');recharger()}catch(e){$('#er').textContent=e.message}}}
+  const loc=x=>new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,16);
+  $$('[data-rr]').forEach(b=>b.onclick=()=>{$('#rl').value=loc(rappelsRapides()[b.dataset.rr][1]);$$('[data-rr]').forEach(x=>x.classList.toggle('on',x===b))});
+  $('#ok').onclick=async()=>{$('#ok').disabled=true;try{await api('traiterLead',S.token,l.id,'À rappeler',{rappelLe:$('#rl').value,note:$('#rn').value});d.remove();toast('Rappel programmé 📅');
+    const J=S.data.jour=S.data.jour||{appels:0,joints:0,interesses:0};J.appels++;J.joints++;retirerLead(l.id);if(S.vue==='Mes leads')vueMesLeads();completerFile()}catch(e){$('#er').textContent=e.message;$('#ok').disabled=false}}}
+function rappelsRapides(){const n=new Date(),a=(h,m,j)=>{const d=new Date(n);d.setDate(d.getDate()+(j||0));d.setHours(h,m,0,0);return d};
+  const o=[['Dans 1 h',new Date(+n+36e5)],['Ce soir 18 h',a(18,0)],['Demain 10 h 30',a(10,30,1)],['Demain 18 h',a(18,0,1)]];
+  return o.filter(([,d])=>d>n).map(([t,d])=>{while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);return [t,d]})}
 function modalInteresse(l){const d=document.createElement('div');d.className='modal';
   d.innerHTML=`<div role="dialog" aria-modal="true" style="max-width:620px"><h1>🎉 ${esc((l.prenom+' '+l.nom).trim())} est intéressé</h1><p class="mut">Complète ce que tu sais, le dossier part dans le CRM.</p>
   <div class="grille g2" style="gap:0 14px">${champ('qp','Prénom',l.prenom)}${champ('qn','Nom',l.nom)}${champ('qa','Adresse','')}${champ('qv','Ville',l.ville)}
   ${champ('qc','Code postal',l.cp,'text','inputmode="numeric" maxlength="5"')}${champ('qe','Email',l.email,'email')}
   ${champ('qs','Surface chauffée (m²)','','number')}${sel('qch','Chauffage actuel','',['Fioul','Gaz','Électrique','Bois','Propane','Autre'])}
-  ${champ('qnb','Personnes au foyer','','number')}${champ('qr','Revenu fiscal de référence','','number')}
+  ${champ('qnb','Personnes au foyer','','number','inputmode="numeric"')}${champ('qr','Revenu fiscal de référence (€)','','number','inputmode="numeric"')}
+  <div><label>Profil</label><div id="qprof" class="profil"><span class="mut">rentre le revenu et les personnes</span></div></div><div></div>
   ${sel('qpo','Propriétaire occupant','',['Oui','Non'])}${sel('qm','Maison de plus de 2 ans','',['Oui','Non'])}</div>
   <label for="qno">Notes</label><textarea id="qno" rows="2"></textarea>
   <div class="ligne" style="margin-top:16px"><button class="go gros" id="ok">Créer le dossier client</button><button class="sec" id="an">Annuler</button></div><div class="erreur" id="er" role="alert"></div></div>`;
   document.body.appendChild(d);$('#an').onclick=()=>d.remove();
+  const mp=()=>{const c=profil($('#qc').value,$('#qnb').value,$('#qr').value);$('#qprof').innerHTML=c?pill(c)+(c==='rose'?' <span class="mut">reste à charge</span>':''):'<span class="mut">rentre le revenu et les personnes</span>'};
+  ['qc','qnb','qr'].forEach(k=>$('#'+k).addEventListener('input',mp));
   $('#ok').onclick=async()=>{const q={prenom:$('#qp').value,nom:$('#qn').value,adresse:$('#qa').value,ville:$('#qv').value,cp:$('#qc').value,email:$('#qe').value,surface:$('#qs').value,chauffage:$('#qch').value,nbPersonnes:$('#qnb').value,rfr:$('#qr').value,proprietaireOccupant:$('#qpo').value,maisonPlus2ans:$('#qm').value,notes:$('#qno').value};
-    $('#ok').disabled=true;try{await api('traiterLead',S.token,l.id,'Intéressé',{client:q});d.remove();confettis();toast('Nouveau client dans le CRM 🎉');await recharger()}catch(e){$('#er').textContent=e.message;$('#ok').disabled=false}}}
+    $('#ok').disabled=true;try{await api('traiterLead',S.token,l.id,'Intéressé',{client:q});d.remove();confettis();toast('Nouveau client dans le CRM 🎉');
+    const J=S.data.jour=S.data.jour||{appels:0,joints:0,interesses:0};J.appels++;J.joints++;J.interesses++;retirerLead(l.id);await recharger()}catch(e){$('#er').textContent=e.message;$('#ok').disabled=false}}}
 function vueLeadsDirection(){const L=ordreLeads(S.data.leads||[]),st=S.data.leadsStats||{},T=S.data.telepros||[],f=S.filtreLeads||'';
   const nomT=id=>(T.find(t=>t.id===id)||{}).nom||'Non attribué';const vis=f?L.filter(l=>f==='-'?!l.teleproId:l.teleproId===f):L;
   $('#m').innerHTML=tete('Leads','Les contacts à appeler. Seuls les intéressés deviennent des dossiers.',`<button class="go" id="imp">Importer maintenant</button>`)+`
