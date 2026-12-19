@@ -522,7 +522,7 @@ const RESULTATS=[['Intéressé','✓ Intéressé','ok'],['Pas de réponse','Pas 
   ['Pas intéressé','Pas intéressé','fin'],['Hors critères','Hors critères','fin'],['Faux numéro','Faux numéro','fin'],['Ne plus appeler','Ne plus appeler','fin']];
 const OBJECTIF_APPELS=80;
 function creneauOuvert(){const d=new Date(),j=d.getDay(),h=d.getHours()+d.getMinutes()/60;return j>=1&&j<=5&&((h>=10&&h<13)||(h>=14&&h<20))}
-function fileLeads(){const F=S.faits||{},lim=Date.now()-2*36e5;return (S.data.leads||[]).filter(l=>!S.enCours?.has(l.id)&&!(F[l.id]>lim)&&(l.statut==='À appeler'||l.rappelDu||(l.statut==='À rappeler'&&!l.rappelLe)))}
+function fileLeads(){const F=S.faits||{},lim=Date.now()-2*36e5;return (S.data.leads||[]).filter(l=>!S.enCours?.has(l.id)&&!(F[l.id]>lim)&&(l.statut==='À appeler'||l.rappelDu||(l.statut==='À rappeler'&&!l.rappelLe))&&!(l.appel&&!l.appel.ok&&l.appel.raisons.some(r=>!/créneau/i.test(r))))}
 function vueMesLeads(){
   if(S.listeLeads)return vueListeLeads();
   const F=fileLeads(),l=F[0],J=S.data.jour||{appels:0,joints:0,interesses:0},ouvert=creneauOuvert(),pct=Math.min(100,Math.round(J.appels/OBJECTIF_APPELS*100));
@@ -614,7 +614,7 @@ function modalRappel(l){const d=document.createElement('div');d.className='modal
   document.body.appendChild(d);$('#an').onclick=()=>d.remove();
   const loc=x=>new Date(x-x.getTimezoneOffset()*6e4).toISOString().slice(0,16);
   $$('[data-rr]').forEach(b=>b.onclick=()=>{$('#rl').value=loc(rappelsRapides()[b.dataset.rr][1]);$$('[data-rr]').forEach(x=>x.classList.toggle('on',x===b))});
-  $('#ok').onclick=async()=>{$('#ok').disabled=true;try{await api('traiterLead',S.token,l.id,'À rappeler',{rappelLe:$('#rl').value,note:$('#rn').value});d.remove();toast('Rappel programmé 📅');
+  $('#ok').onclick=async()=>{$('#ok').disabled=true;try{const v=new Date($('#rl').value);if(isNaN(v))throw new Error('Choisis la date et l\'heure du rappel.');const rr=await api('traiterLead',S.token,l.id,'À rappeler',{rappelLe:v.toISOString(),note:$('#rn').value});d.remove();toast(rr&&rr.statut==='Épuisé (4 essais)'?'4e essai atteint : ce contact sort de ta liste (pas plus de 4 appels sur 30 jours)':'Rappel programmé 📅');
     const J=S.data.jour=S.data.jour||{appels:0,joints:0,interesses:0};J.appels++;J.joints++;retirerLead(l.id);if(S.vue==='Mes leads')vueMesLeads();completerFile()}catch(e){$('#er').textContent=e.message;$('#ok').disabled=false}}}
 function rappelsRapides(){const n=new Date(),a=(h,m,j)=>{const d=new Date(n);d.setDate(d.getDate()+(j||0));d.setHours(h,m,0,0);return d};
   const o=[['Dans 1 h',new Date(+n+36e5)],['Ce soir 18 h',a(18,0)],['Demain 10 h 30',a(10,30,1)],['Demain 18 h',a(18,0,1)]];
