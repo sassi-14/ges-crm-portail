@@ -804,7 +804,24 @@ function modalCommande(c,apres){const F=(S.data.fournisseurs||[]).filter(f=>f.ac
     await api('enregistrerCommande',S.token,x);m.remove();toast('Commande enregistrée ✓');await recharger();if(apres&&S.vue!=='Fournisseurs')apres()}catch(e){$('#er').textContent=e.message}}}
 
 /* Photos de chantier horodatées et géolocalisées */
-const posteNom=id=>((S.data.reglages.photosPose||[]).find(x=>x.id===id)||{}).nom||'';
+const posteNom=id=>((S.data.reglages.photosPose||[]).find(x=>x.id===id)||{}).nom||id||'';
+/** Liste demandée pour les photos horodatées et géolocalisées (Fidealis). Les numéros sont ceux de la liste de Sassi ; le 3 se fait avant puis après, le 8 tient en deux lignes pour que le calorifugeage ne soit pas oublié. */
+const LISTE_FIDEALIS=[
+  ['ancienneChaudiere','1. Ancienne chaudière','avant'],
+  ['plaqueChaudiere','2. Plaque signalétique de la chaudière','avant'],
+  ['radiateursAvant','3. Radiateurs, avant installation','avant'],
+  ['radiateursApres','3. Radiateurs, après installation','apres'],
+  ['moduleHydro','4. Module hydraulique','apres'],
+  ['plaqueInterieure','5. Plaque signalétique de l\'unité intérieure','apres'],
+  ['thermostat','6. Thermostat','apres'],
+  ['ballon','7. Ballon électrique ou thermodynamique','apres'],
+  ['calorifugeage','8. Calorifugeage : tous les tuyaux, du début à la fin (plusieurs photos)','apres'],
+  ['organesHydrauliques','8. Vase d\'expansion, circulateur, ballon tampon, vanne d\'arrêt','apres'],
+  ['uniteExterieure','9. Unité extérieure posée','apres'],
+  ['plaqueExterieure','10. Plaque signalétique de l\'unité extérieure','apres'],
+  ['boutonArret','11. Bouton d\'arrêt','apres'],
+  ['vanneAntigel','12. Vanne antigel','apres']].map(([id,nom,phase])=>({id,nom,phase,obligatoire:true}));
+const memesPhotos=(a,b)=>{const f=L=>JSON.stringify(L.map(x=>[x.id,x.nom,x.phase,!!x.obligatoire]));return f(a)===f(b)};
 function photosFaites(d){let P={};try{P=JSON.parse(d.pieces||'{}')}catch(e){}const m={};['photosAvant','photosApres'].forEach(k=>((P[k]&&P[k].photos)||[]).forEach(x=>{if(x.lat&&x.poste){(m[x.poste]=m[x.poste]||[]).push(x)}}));return m}
 const IMAGE_LISIBLE=/^image\/(jpeg|png|webp|gif)$/;
 function etatGps(ph){return ph.lat?(ph.distanceM!==''&&ph.distanceM!=null?(Number(ph.distanceM)>500?'<b style="color:var(--rouge)">⚠️ à '+esc(ph.distanceM)+' m du chantier</b>':'✓ sur le chantier ('+esc(ph.distanceM)+' m)'):'GPS ok')+` · <a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${encodeURIComponent(ph.lat+','+ph.lon)}">carte</a>`:'<b style="color:var(--rouge)">sans GPS</b>'}
@@ -1004,12 +1021,22 @@ function montrerInvitation(r){const d=document.createElement('div');d.className=
 function vueConnexions(){$('#m').innerHTML=tete('Connexions','Qui s\'est connecté, quand, et les essais ratés.')+`
   <div class="carte"><table><thead><tr><th>Date</th><th>Personne</th><th>Rôle</th><th>Quoi</th><th>Détail</th></tr></thead><tbody>
   ${S.data.connexions.map(c=>`<tr><td class="mut">${esc(c.date)}</td><td>${avatar(c.nom).replace('class="av"','class="av" style="width:26px;height:26px;font-size:11px;display:inline-grid;vertical-align:middle;margin-right:6px"')}${esc(c.nom)}</td><td>${esc(ROLES[c.role]||c.role)}</td><td>${c.resultat==='échec'||c.resultat==='refusé'?`<span class="pill p-rouge">${esc(c.resultat)}</span>`:esc(c.resultat)}</td><td class="mut">${esc(c.detail)}</td></tr>`).join('')}</tbody></table></div>`;brancherTete()}
+const lignesPhotos=L=>L.map((x,i)=>`<label style="display:flex;gap:10px;align-items:center;font-weight:400;margin:6px 0"><input type="checkbox" data-lp="${i}" style="width:auto" ${x.obligatoire?'checked':''}><span>${esc(x.nom)} <span class="mut">(${x.phase==='avant'?'avant':'après'} travaux)</span></span></label>`).join('')||'<p class="mut">Aucune photo demandée.</p>';
+/** Relit la liste après l'enregistrement : on n'annonce un succès que si le serveur l'a vraiment gardée. */
+async function enregistrerPhotos(L){await api('enregistrerReglage',S.token,'photosPose',JSON.stringify(L));await recharger();
+  if(!memesPhotos(S.data.reglages.photosPose||[],L))throw new Error('le serveur n\'a pas gardé la nouvelle liste.')}
 function vueReglages(){const G=S.data.reglages;
   $('#m').innerHTML=tete('Réglages','Modifiables sans toucher au code. Une erreur de format est refusée.')+
   `${[['etapes','Étapes du dossier, dans l\'ordre',JSON.stringify(G.etapes,null,1)],['pieces','Pièces du dossier',JSON.stringify(G.pieces,null,1)],['commissions','Commissions HT par profil et niveau',JSON.stringify(G.commissions,null,1)],['sources','Origines possibles',JSON.stringify(G.sources,null,1)],['resultatsAppel','Résultats d\'appel',JSON.stringify(G.resultatsAppel,null,1)]].map(([k,l,v])=>`<details class="sec"><summary>${l}</summary><div><textarea id="r_${k}" rows="9" style="font-family:monospace;font-size:13px" aria-label="${esc(l)}">${esc(v)}</textarea><button data-k="${k}" style="margin-top:10px">Enregistrer</button></div></details>`).join('')}
+  <details class="sec"><summary>Photos à prendre par le poseur</summary><div><p class="mut">Une photo cochée est obligatoire : sans elle, le poseur ne peut pas terminer le chantier. Décoche ce qui n'existe pas sur tous les chantiers.</p>
+   <div id="lp">${lignesPhotos(G.photosPose||[])}</div><div class="ligne" style="margin-top:10px"><button id="lpOk">Enregistrer</button><button class="sec" id="lpF">Charger la liste Fidealis</button></div></div></details>
   <details class="sec"><summary>Répartition des leads entre télépros</summary><div><p class="mut">auto = chaque nouveau lead va au télépro qui en a le moins. manuel = tu les attribues toi-même dans Leads.</p><select id="r_repartitionLeads" style="width:auto"><option value="auto" ${G.repartition!=='manuel'?'selected':''}>auto</option><option value="manuel" ${G.repartition==='manuel'?'selected':''}>manuel</option></select> <button data-k="repartitionLeads" data-txt="1">Enregistrer</button></div></details>
   <details class="sec"><summary>Adresse du CRM dans les invitations</summary><div><p class="mut">Par exemple https://crm.gesenergie.fr. Vide = le lien Google.</p><input id="r_urlCrm" value="${esc(G.urlCrm||'')}" aria-label="Adresse du CRM"><button data-k="urlCrm" data-txt="1" style="margin-top:10px">Enregistrer</button></div></details>`;
   brancherTete();
+  let LP=(G.photosPose||[]).map(x=>({...x}));
+  $('#lpF').onclick=()=>{LP=LISTE_FIDEALIS.map(x=>({...x}));$('#lp').innerHTML=lignesPhotos(LP);toast('Liste chargée : clique sur Enregistrer pour l\'appliquer')};
+  $('#lpOk').onclick=async()=>{$$('[data-lp]').forEach(c=>LP[c.dataset.lp].obligatoire=c.checked);$('#lpOk').disabled=true;
+    try{await enregistrerPhotos(LP);toast('Liste de photos enregistrée ✓')}catch(e){if($('#lpOk'))$('#lpOk').disabled=false;alert('Liste non enregistrée : '+e.message)}};
   $$('[data-k]').forEach(b=>b.onclick=async()=>{try{const v=$('#r_'+b.dataset.k).value;if(!b.dataset.txt)JSON.parse(v);await api('enregistrerReglage',S.token,b.dataset.k,v);toast('Réglage enregistré ✓');recharger()}catch(e){toast('Format incorrect : '+e.message)}});
 }
 
